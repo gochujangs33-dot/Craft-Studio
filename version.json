@@ -1,8 +1,8 @@
 {
     "suite": "ArtCraft Studio",
-    "launcher_version": "1.0.9",
+    "launcher_version": "1.0.10",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-11-20T03:30:00Z",
+    "updated_at": "2026-11-28T01:15:00Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -26,18 +26,18 @@
         },
         "pdfcraft": {
             "name": "PdfCraft",
-            "version": "0.21.1",
-            "asset": "pdfcraft-0.21.1-windows-x64-portable.zip"
+            "version": "0.22.0",
+            "asset": "pdfcraft-0.22.0-windows-x64-portable.zip"
         },
         "effectcraft": {
             "name": "EffectCraft",
-            "version": "0.24.1",
-            "asset": "effectcraft-0.24.1-windows-x64-portable.zip"
+            "version": "0.25.1",
+            "asset": "effectcraft-0.25.1-windows-x64-portable.zip"
         },
         "designcraft": {
             "name": "DesignCraft",
-            "version": "0.20.1",
-            "asset": "designcraft-0.20.1-windows-x64-portable.zip"
+            "version": "0.21.1",
+            "asset": "designcraft-0.21.1-windows-x64-portable.zip"
         },
         "figcraft": {
             "name": "FigCraft",
@@ -56,8 +56,8 @@
         },
         "wordcraft": {
             "name": "WordCraft",
-            "version": "0.18.1",
-            "asset": "wordcraft-0.18.1-windows-x64-portable.zip"
+            "version": "0.19.1",
+            "asset": "wordcraft-0.19.1-windows-x64-portable.zip"
         },
         "soundcraft": {
             "name": "SoundCraft",
@@ -66,8 +66,8 @@
         },
         "deckcraft": {
             "name": "DeckCraft",
-            "version": "0.18.1",
-            "asset": "deckcraft-0.18.1-windows-x64-portable.zip"
+            "version": "0.19.1",
+            "asset": "deckcraft-0.19.1-windows-x64-portable.zip"
         },
         "cadcraft": {
             "name": "CADCraft",
@@ -86,8 +86,8 @@
         },
         "solidcraft": {
             "name": "SolidCraft",
-            "version": "0.45.0",
-            "asset": "solidcraft-0.45.0-windows-x64-portable.zip"
+            "version": "0.51.1",
+            "asset": "solidcraft-0.51.1-windows-x64-portable.zip"
         },
         "hop": {
             "name": "HopCraft",

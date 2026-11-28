@@ -2,6 +2,7 @@
 
 mod apps;
 mod ai_connect;
+mod assoc;
 mod companion;
 pub mod mcp_config_gen;
 mod theme;

@@ -172,6 +172,9 @@ impl Launcher {
             repo_editor_input: String::new(),
         };
 
+        // Auto-register Windows file associations on startup if missing or moved to a new PC/folder.
+        crate::assoc::ensure_registered_for_current_path(&launcher.entries);
+
         // 3M-style Startup Auto-Check: automatically match versions from GitHub on launch
         let repos: Vec<(String, String, bool)> = launcher
             .entries
@@ -2097,6 +2100,37 @@ impl Launcher {
                         for c in self.companions.values_mut() {
                             c.api_key = self.state.gemini_api_key.clone();
                         }
+                    }
+                });
+
+                ui.add_space(8.0_f32);
+                ui.separator();
+                ui.add_space(8.0_f32);
+
+                // --- 5b. Windows File Associations ---
+                let assoc_hdr = if ko { "🔗 파일 확장자 자동 연결" } else { "🔗 FILE ASSOCIATIONS" };
+                ui.label(RichText::new(assoc_hdr).font(mono(10.5_f32)).color(Color32::from_rgb(0x6C, 0xD6, 0xA0)));
+                ui.add_space(3.0_f32);
+                ui.horizontal(|ui| {
+                    let reg_btn = if ko { "🔗 파일 연결 등록" } else { "Register Extensions" };
+                    if ui.button(reg_btn).clicked() {
+                        let (d, o) = crate::assoc::register_all(&self.entries);
+                        let msg = if ko {
+                            format!("파일 연결 등록 완료 (기본 실행 {}개, 연결프로그램 {}개)", d, o)
+                        } else {
+                            format!("Registered {} default & {} open-with extensions", d, o)
+                        };
+                        self.toast(&msg, OK);
+                    }
+                    let unreg_btn = if ko { "연결 해제" } else { "Unregister" };
+                    if ui.button(unreg_btn).clicked() {
+                        let n = crate::assoc::unregister_all(&self.entries);
+                        let msg = if ko {
+                            format!("ArtCraft 파일 연결 해제 완료 ({}개 앱)", n)
+                        } else {
+                            format!("Unregistered ArtCraft associations ({} apps)", n)
+                        };
+                        self.toast(&msg, OK);
                     }
                 });
 
