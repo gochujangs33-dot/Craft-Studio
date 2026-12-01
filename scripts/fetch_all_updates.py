@@ -18,22 +18,22 @@ os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(DIST_APPS, exist_ok=True)
 os.makedirs(LOCAL_APPS, exist_ok=True)
 
-# 17 Craft Apps with latest releases (Updated 2026-11-12 ~ 2026-11-14 upstream)
+# 17 Craft Apps with latest releases (Updated 2026-12-01 upstream)
 APPS_TO_UPDATE = [
     ("photocraft", "storytold/photocraft", "0.23.1", "photocraft-0.23.1-windows-x64-portable.zip"),
-    ("vectorcraft", "storytold/vectorcraft", "0.24.1", "vectorcraft-0.24.1-windows-x64-portable.zip"),
-    ("filmcraft", "storytold/filmcraft", "0.20.1", "filmcraft-0.20.1-windows-x64-portable.zip"),
-    ("lightcraft", "storytold/lightcraft", "0.21.1", "lightcraft-0.21.1-windows-x64-portable.zip"),
-    ("pdfcraft", "storytold/pdfcraft", "0.22.0", "pdfcraft-0.22.0-windows-x64-portable.zip"),
-    ("effectcraft", "storytold/effectcraft", "0.25.1", "effectcraft-0.25.1-windows-x64-portable.zip"),
-    ("designcraft", "storytold/designcraft", "0.21.1", "designcraft-0.21.1-windows-x64-portable.zip"),
+    ("vectorcraft", "storytold/vectorcraft", "0.25.1", "vectorcraft-0.25.1-windows-x64-portable.zip"),
+    ("filmcraft", "storytold/filmcraft", "0.21.0", "filmcraft-0.21.0-windows-x64-portable.zip"),
+    ("lightcraft", "storytold/lightcraft", "0.22.0", "lightcraft-0.22.0-windows-x64-portable.zip"),
+    ("pdfcraft", "storytold/pdfcraft", "0.23.0", "pdfcraft-0.23.0-windows-x64-portable.zip"),
+    ("effectcraft", "storytold/effectcraft", "0.26.0", "effectcraft-0.26.0-windows-x64-portable.zip"),
+    ("designcraft", "storytold/designcraft", "0.22.0", "designcraft-0.22.0-windows-x64-portable.zip"),
     ("wordcraft", "storytold/wordcraft", "0.19.1", "wordcraft-0.19.1-windows-x64-portable.zip"),
-    ("deckcraft", "storytold/deckcraft", "0.19.1", "deckcraft-0.19.1-windows-x64-portable.zip"),
-    ("gridcraft", "storytold/gridcraft", "0.19.1", "gridcraft-0.19.1-windows-x64-portable.zip"),
-    ("cadcraft", "storytold/cadcraft", "0.20.1", "cadcraft-0.20.1-windows-x64-portable.zip"),
-    ("solidcraft", "tangency-labs/solidcraft", "0.51.1", "solidcraft-0.51.1-windows-x64-portable.zip"),
-    ("soundcraft", "storytold/soundcraft", "0.20.1", "soundcraft-0.20.1-windows-x64-portable.zip"),
-    ("figcraft", "storytold/figcraft", "0.18.1", "figcraft-0.18.1-windows-x64-portable.zip"),
+    ("deckcraft", "storytold/deckcraft", "0.20.0", "deckcraft-0.20.0-windows-x64-portable.zip"),
+    ("gridcraft", "storytold/gridcraft", "0.20.0", "gridcraft-0.20.0-windows-x64-portable.zip"),
+    ("cadcraft", "storytold/cadcraft", "0.21.0", "cadcraft-0.21.0-windows-x64-portable.zip"),
+    ("solidcraft", "tangency-labs/solidcraft", "0.53.0", "solidcraft-0.53.0-windows-x64-portable.zip"),
+    ("soundcraft", "storytold/soundcraft", "0.21.0", "soundcraft-0.21.0-windows-x64-portable.zip"),
+    ("figcraft", "storytold/figcraft", "0.19.0", "figcraft-0.19.0-windows-x64-portable.zip"),
     ("texturecraft", "storytold/texturecraft", "0.6.1", "texturecraft-0.6.1-windows-x64-portable.zip"),
     ("materialcraft", "storytold/materialcraft", "0.4.1", "materialcraft-0.4.1-windows-x64-portable.zip"),
     ("craft-anything", "storytold/craft-anything", "0.6.1", "craft-anything-0.6.1-windows-x64-portable.zip"),
@@ -80,7 +80,7 @@ def download_and_extract(item):
         dest_dir = os.path.join(target_base, app_id)
         if os.path.exists(dest_dir):
             shutil.rmtree(dest_dir, ignore_errors=True)
-        shutil.copytree(extracted_source, dest_dir)
+        shutil.copytree(extracted_source, dest_dir, dirs_exist_ok=True)
         ver_path = os.path.join(dest_dir, ".version")
         with open(ver_path, "w", encoding="utf-8") as f:
             f.write(tag)

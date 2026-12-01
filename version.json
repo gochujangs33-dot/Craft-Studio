@@ -1,8 +1,8 @@
 {
     "suite": "ArtCraft Studio",
-    "launcher_version": "1.0.10",
+    "launcher_version": "1.0.11",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-11-28T01:15:00Z",
+    "updated_at": "2026-12-01T04:20:00Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -11,38 +11,38 @@
         },
         "vectorcraft": {
             "name": "VectorCraft",
-            "version": "0.24.1",
-            "asset": "vectorcraft-0.24.1-windows-x64-portable.zip"
+            "version": "0.25.1",
+            "asset": "vectorcraft-0.25.1-windows-x64-portable.zip"
         },
         "filmcraft": {
             "name": "FilmCraft",
-            "version": "0.20.1",
-            "asset": "filmcraft-0.20.1-windows-x64-portable.zip"
+            "version": "0.21.0",
+            "asset": "filmcraft-0.21.0-windows-x64-portable.zip"
         },
         "lightcraft": {
             "name": "LightCraft",
-            "version": "0.21.1",
-            "asset": "lightcraft-0.21.1-windows-x64-portable.zip"
+            "version": "0.22.0",
+            "asset": "lightcraft-0.22.0-windows-x64-portable.zip"
         },
         "pdfcraft": {
             "name": "PdfCraft",
-            "version": "0.22.0",
-            "asset": "pdfcraft-0.22.0-windows-x64-portable.zip"
+            "version": "0.23.0",
+            "asset": "pdfcraft-0.23.0-windows-x64-portable.zip"
         },
         "effectcraft": {
             "name": "EffectCraft",
-            "version": "0.25.1",
-            "asset": "effectcraft-0.25.1-windows-x64-portable.zip"
+            "version": "0.26.0",
+            "asset": "effectcraft-0.26.0-windows-x64-portable.zip"
         },
         "designcraft": {
             "name": "DesignCraft",
-            "version": "0.21.1",
-            "asset": "designcraft-0.21.1-windows-x64-portable.zip"
+            "version": "0.22.0",
+            "asset": "designcraft-0.22.0-windows-x64-portable.zip"
         },
         "figcraft": {
             "name": "FigCraft",
-            "version": "0.18.1",
-            "asset": "figcraft-0.18.1-windows-x64-portable.zip"
+            "version": "0.19.0",
+            "asset": "figcraft-0.19.0-windows-x64-portable.zip"
         },
         "texturecraft": {
             "name": "TextureCraft",
@@ -61,23 +61,23 @@
         },
         "soundcraft": {
             "name": "SoundCraft",
-            "version": "0.20.1",
-            "asset": "soundcraft-0.20.1-windows-x64-portable.zip"
+            "version": "0.21.0",
+            "asset": "soundcraft-0.21.0-windows-x64-portable.zip"
         },
         "deckcraft": {
             "name": "DeckCraft",
-            "version": "0.19.1",
-            "asset": "deckcraft-0.19.1-windows-x64-portable.zip"
+            "version": "0.20.0",
+            "asset": "deckcraft-0.20.0-windows-x64-portable.zip"
         },
         "cadcraft": {
             "name": "CADCraft",
-            "version": "0.20.1",
-            "asset": "cadcraft-0.20.1-windows-x64-portable.zip"
+            "version": "0.21.0",
+            "asset": "cadcraft-0.21.0-windows-x64-portable.zip"
         },
         "gridcraft": {
             "name": "GridCraft",
-            "version": "0.19.1",
-            "asset": "gridcraft-0.19.1-windows-x64-portable.zip"
+            "version": "0.20.0",
+            "asset": "gridcraft-0.20.0-windows-x64-portable.zip"
         },
         "craft-anything": {
             "name": "Craft Anything",
@@ -86,12 +86,12 @@
         },
         "solidcraft": {
             "name": "SolidCraft",
-            "version": "0.51.1",
-            "asset": "solidcraft-0.51.1-windows-x64-portable.zip"
+            "version": "0.53.0",
+            "asset": "solidcraft-0.53.0-windows-x64-portable.zip"
         },
         "hop": {
             "name": "HopCraft",
-            "version": "0.5.4",
+            "version": "0.5.5",
             "asset": "HOP-windows-x64.exe"
         },
         "cutcraft": {
