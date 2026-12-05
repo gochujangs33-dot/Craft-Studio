@@ -12,7 +12,8 @@ impl Launcher {
             (e.meta.id.clone(), e.meta.name(), e.exe.clone(), e.meta.repo.clone(), e.dir.clone(), e.save_dir.clone())
         };
         let Some(exe) = exe else {
-            self.launch_after_install = Some(id.clone());
+            // Remember the requested file too, so "open this file" survives the install.
+            self.launch_after_install = Some((id.clone(), file.map(Path::to_path_buf)));
             // Reset batch counters only when nothing else is running, so progress starts at 0%.
             if !self.updater.has_active_updates() {
                 self.updater.start_batch(1);

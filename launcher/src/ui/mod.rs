@@ -80,7 +80,8 @@ pub struct Launcher {
     toasts: Vec<(String, Color32, Instant)>,
     last_poll: Instant,
     pending_files: Vec<PathBuf>,
-    launch_after_install: Option<String>,
+    /// App to start once its install finishes, plus the file the user asked it to open.
+    launch_after_install: Option<(String, Option<PathBuf>)>,
     companions: HashMap<String, crate::companion::CompanionState>,
     pub active_companion_app: String,
     pub embedded_ai_open: bool,

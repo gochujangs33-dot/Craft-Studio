@@ -57,11 +57,11 @@ impl eframe::App for Launcher {
                         });
                         self.updater.mark_updated(&app_id, &cur_v);
                     }
-                    if self.launch_after_install.as_deref() == Some(&app_id) {
-                        self.launch_after_install = None;
+                    if self.launch_after_install.as_ref().is_some_and(|(id, _)| *id == app_id) {
+                        let pending_file = self.launch_after_install.take().and_then(|(_, f)| f);
                         if let Some(pos) = self.entries.iter().position(|e| e.meta.id == app_id) {
                             if self.entries[pos].exe.is_some() {
-                                self.launch(ctx, pos, None);
+                                self.launch(ctx, pos, pending_file.as_deref());
                             } else {
                                 // The update script succeeded but no launchable binary was found:
                                 // calling launch() here would start another install, looping forever.
@@ -75,7 +75,7 @@ impl eframe::App for Launcher {
                             }
                         }
                     }
-                } else if self.launch_after_install.as_deref() == Some(&app_id) {
+                } else if self.launch_after_install.as_ref().is_some_and(|(id, _)| *id == app_id) {
                     self.launch_after_install = None;
                 }
             }
