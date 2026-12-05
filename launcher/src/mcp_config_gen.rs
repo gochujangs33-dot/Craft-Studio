@@ -18,69 +18,48 @@ pub fn get_app_port(id: &str, order: u32) -> u16 {
     }
 }
 
-/// Returns the CLI arguments for running an app in MCP mode with live application bridge.
+/// Returns the CLI arguments for running an app's MCP server.
+///
+/// Apps whose CLI keeps serving while the app is closed (it retries, or falls back to a headless
+/// session) bridge to the live app. The others exit at startup when nothing listens on the port,
+/// or refuse the bridge flags, so they run a headless server confined to the app's SavedFiles
+/// folder. Each mode below matches what that CLI's `mcp` help accepts.
 pub fn get_bridge_args(id: &str, port: u16, token: &str, saves_dir: Option<&Path>) -> Vec<String> {
     let host_port = format!("127.0.0.1:{port}");
     let port_str = port.to_string();
-    let saves_str = saves_dir.map(|p| p.to_string_lossy().to_string());
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<String>>();
+    // Headless server limited to the app's SavedFiles folder (no access at all without one).
+    let confined = |extra: &[&str]| {
+        let mut args = s(&["mcp"]);
+        args.extend(s(extra));
+        if let Some(saves) = saves_dir {
+            let saves = saves.to_string_lossy().to_string();
+            args.extend(["--automation-read-root".to_string(), saves.clone()]);
+            args.extend(["--automation-write-root".to_string(), saves]);
+        }
+        args
+    };
 
     match id.to_lowercase().as_str() {
-        "photocraft" => {
-            let mut args = vec![
-                "mcp".to_string(),
-                "--bridge".to_string(),
-                host_port,
-                "--control-token".to_string(),
-                token.to_string(),
-            ];
-            if let Some(saves) = saves_str {
-                args.push("--automation-read-root".to_string());
-                args.push(saves.clone());
-                args.push("--automation-write-root".to_string());
-                args.push(saves);
-            }
-            args
-        }
+        // PhotoCraft refuses the root flags together with --bridge.
+        "photocraft" if saves_dir.is_some() => confined(&[]),
+        "photocraft" => s(&["mcp", "--bridge", &host_port, "--control-token", token]),
+        "wordcraft" | "designcraft" | "deckcraft" | "materialcraft" | "texturecraft" => confined(&[]),
+        // FigCraft uses the open window when the launcher allows it, else a confined session.
+        "figcraft" => confined(&[]),
+        "vectorcraft" => confined(&["--headless"]),
+        // No root flags in MCP mode: an in-process session without a window.
+        "gridcraft" | "craft-anything" => s(&["mcp"]),
         "filmcraft" => {
             // filmcraft-cli [OPTIONS] mcp, e.g. --bridge 127.0.0.1:PORT mcp
-            vec!["--bridge".to_string(), host_port, "mcp".to_string()]
+            s(&["--bridge", &host_port, "mcp"])
         }
-        "effectcraft" => {
-            vec!["mcp".to_string(), "--bridge".to_string(), port_str]
-        }
-        "figcraft" => {
-            vec!["mcp".to_string(), "--attach".to_string(), port_str]
-        }
-        "wordcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
-        "gridcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), port_str]
-        }
-        "cadcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
-        "solidcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
-        "soundcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), port_str]
-        }
-        "designcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), port_str]
-        }
-        "lightcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
-        "vectorcraft" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
-        "pdfcraft" => {
-            vec!["mcp".to_string()]
-        }
-        "hop" => {
-            vec!["mcp".to_string(), "--connect".to_string(), host_port]
-        }
+        "effectcraft" => s(&["mcp", "--bridge", &port_str]),
+        // --lazy: reach the app at the first call, so the server starts while it is closed.
+        "cadcraft" => s(&["mcp", "--connect", &host_port, "--lazy"]),
+        "solidcraft" | "lightcraft" => s(&["mcp", "--connect", &host_port]),
+        "soundcraft" => s(&["mcp", "--connect", &port_str]),
+        "pdfcraft" => s(&["mcp"]),
         _ => {
             // Generic bridge fallback
             vec![
@@ -94,21 +73,27 @@ pub fn get_bridge_args(id: &str, port: u16, token: &str, saves_dir: Option<&Path
     }
 }
 
+/// Whether the args bridge to a running app (and so need its control port and token).
+pub fn uses_app_bridge(args: &[String]) -> bool {
+    args.iter().any(|a| matches!(a.as_str(), "--bridge" | "--connect" | "--attach"))
+}
+
+/// Whether the app ships an MCP-capable CLI. HOP has only its desktop app, which starts its
+/// window instead of an MCP server.
+pub fn has_mcp_cli(id: &str) -> bool {
+    !id.eq_ignore_ascii_case("hop")
+}
+
 /// Searches for the CLI executable for an app across common directories:
 /// - app_dir provided by AppEntry
 /// - dist/apps/<id>/
 /// - apps/<id>/
 /// - custom_apps/<id>/
 pub fn find_app_cli(id: &str, app_dir: Option<&Path>) -> Option<PathBuf> {
-    let mut names = vec![format!("{id}-cli.exe"), format!("{id}-cli")];
-    if id.eq_ignore_ascii_case("photocraft") {
-        names.push("photocraft-cli.exe".into());
-        names.push("photocraft-cli".into());
-    } else if id.eq_ignore_ascii_case("hop") {
-        names.push("hop.exe".into());
-        names.push("hop".into());
-        names.push("hop-desktop.exe".into());
+    if !has_mcp_cli(id) {
+        return None;
     }
+    let names = vec![format!("{id}-cli.exe"), format!("{id}-cli")];
 
     // 1. Check inside provided app_dir
     if let Some(dir) = app_dir {
@@ -221,20 +206,26 @@ pub fn generate_mcp_server_entries(
         let port = get_app_port(id, e.meta.order);
         let saves_dir = saves_base.map(|s| s.join(e.meta.name())).unwrap_or_else(|| e.save_dir.clone());
         let token = crate::apps::control_token();
+        // The roots must exist: some CLIs refuse a missing folder.
+        let _ = std::fs::create_dir_all(&saves_dir);
         let args = get_bridge_args(id, port, token, Some(&saves_dir));
+        let bridged = uses_app_bridge(&args) || id.eq_ignore_ascii_case("pdfcraft");
 
         let server_name = format!("{PREFIX}{id}");
         let mut entry_obj = Map::new();
         entry_obj.insert("command".to_string(), json!(cli.to_string_lossy()));
         entry_obj.insert("args".to_string(), json!(args));
 
-        // Inject bridge environment variables for live connection
+        // Inject bridge environment variables for live connection. A headless server gets no
+        // `<ID>_CONTROL_PORT`: some CLIs (PhotoCraft) read it as --bridge and then refuse the roots.
         let mut env_map = Map::new();
-        env_map.insert("ARTCRAFT_BRIDGE_PORT".to_string(), json!(port.to_string()));
-        env_map.insert("ARTCRAFT_CONTROL_TOKEN".to_string(), json!(token));
-        let upper = id.to_ascii_uppercase().replace('-', "_");
-        env_map.insert(format!("{upper}_CONTROL_PORT"), json!(port.to_string()));
-        env_map.insert(format!("{upper}_CONTROL_TOKEN"), json!(token));
+        if bridged {
+            env_map.insert("ARTCRAFT_BRIDGE_PORT".to_string(), json!(port.to_string()));
+            env_map.insert("ARTCRAFT_CONTROL_TOKEN".to_string(), json!(token));
+            let upper = id.to_ascii_uppercase().replace('-', "_");
+            env_map.insert(format!("{upper}_CONTROL_PORT"), json!(port.to_string()));
+            env_map.insert(format!("{upper}_CONTROL_TOKEN"), json!(token));
+        }
         entry_obj.insert("env".to_string(), Value::Object(env_map));
 
         result.push((server_name, Value::Object(entry_obj)));
@@ -525,18 +516,58 @@ mod tests {
     fn test_bridge_arguments_formatting() {
         let token = "ab".repeat(32);
         let token = token.as_str();
+        // Without a SavedFiles folder PhotoCraft can only bridge to the running app.
         let photo_args = get_bridge_args("photocraft", 49152, token, None);
-        assert_eq!(photo_args[0], "mcp");
-        assert_eq!(photo_args[1], "--bridge");
-        assert_eq!(photo_args[2], "127.0.0.1:49152");
-        assert_eq!(photo_args[3], "--control-token");
-        assert_eq!(photo_args[4], token);
+        assert_eq!(photo_args, vec!["mcp", "--bridge", "127.0.0.1:49152", "--control-token", token]);
 
         let film_args = get_bridge_args("filmcraft", 49154, token, None);
         assert_eq!(film_args, vec!["--bridge", "127.0.0.1:49154", "mcp"]);
 
-        let word_args = get_bridge_args("wordcraft", 49159, token, None);
-        assert_eq!(word_args, vec!["mcp", "--connect", "127.0.0.1:49159"]);
+        let cad_args = get_bridge_args("cadcraft", 49162, token, None);
+        assert_eq!(cad_args, vec!["mcp", "--connect", "127.0.0.1:49162", "--lazy"]);
+    }
+
+    /// Apps whose CLI exits when the app is not running (or refuses the bridge flags) must
+    /// start a headless server confined to the app's SavedFiles folder.
+    #[test]
+    fn test_headless_args_confined_to_saves() {
+        let token = "ab".repeat(32);
+        let saves = Path::new(r"C:\dist\SavedFiles\App");
+        let s = saves.to_string_lossy().to_string();
+        let confined = |extra: &[&str]| {
+            let mut v: Vec<String> = vec!["mcp".into()];
+            v.extend(extra.iter().map(|x| x.to_string()));
+            v.extend(["--automation-read-root".into(), s.clone(), "--automation-write-root".into(), s.clone()]);
+            v
+        };
+        for id in ["photocraft", "wordcraft", "designcraft", "deckcraft", "figcraft", "materialcraft", "texturecraft"] {
+            assert_eq!(get_bridge_args(id, 49000, &token, Some(saves)), confined(&[]), "{id}");
+        }
+        assert_eq!(get_bridge_args("vectorcraft", 49153, &token, Some(saves)), confined(&["--headless"]));
+        // These CLIs take neither roots nor bridge flags in MCP mode.
+        assert_eq!(get_bridge_args("gridcraft", 49161, &token, Some(saves)), vec!["mcp"]);
+        assert_eq!(get_bridge_args("craft-anything", 49167, &token, Some(saves)), vec!["mcp"]);
+        // No args ever carry a token for a headless server.
+        for id in ["wordcraft", "gridcraft", "materialcraft", "texturecraft", "craft-anything"] {
+            assert!(!get_bridge_args(id, 49000, &token, Some(saves)).iter().any(|a| a == &token), "{id}");
+        }
+    }
+
+    #[test]
+    fn test_bridge_detection() {
+        let v = |a: &[&str]| a.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(uses_app_bridge(&v(&["--bridge", "127.0.0.1:1", "mcp"])));
+        assert!(uses_app_bridge(&v(&["mcp", "--connect", "1", "--lazy"])));
+        assert!(uses_app_bridge(&v(&["mcp", "--attach", "1"])));
+        assert!(!uses_app_bridge(&v(&["mcp", "--automation-read-root", "x"])));
+        assert!(!uses_app_bridge(&v(&["mcp"])));
+    }
+
+    /// HOP ships only its desktop app (no `hop-cli`), which is not an MCP server.
+    #[test]
+    fn test_hop_has_no_mcp_cli() {
+        assert!(!has_mcp_cli("hop"));
+        assert!(has_mcp_cli("photocraft"));
     }
 
     #[test]
