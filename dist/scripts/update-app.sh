@@ -34,7 +34,7 @@ DOWNLOAD_URL=""
 LATEST_TAG="${TARGET_VER:-latest}"
 
 # Tier 0: Direct manifest version.json lookup from raw.githubusercontent.com (Immune to API rate limits!)
-VJSON=$(curl -k -L -s --max-time 10 -A "ArtCraftStudio-Updater" "https://raw.githubusercontent.com/${SUITE_REPO}/main/version.json" 2>/dev/null || true)
+VJSON=$(curl -L -s --max-time 10 -A "ArtCraftStudio-Updater" "https://raw.githubusercontent.com/${SUITE_REPO}/main/version.json" 2>/dev/null || true)
 APP_VER=""
 if [ -n "$TARGET_VER" ]; then
     APP_VER="$TARGET_VER"
@@ -64,7 +64,7 @@ if [ -n "$APP_VER" ]; then
         "https://github.com/${REPO_PATH}/releases/latest/download/HOP-macos-arm64.dmg"
     )
     for cand in "${CANDIDATES[@]}"; do
-        HTTP_CODE=$(curl -k -s -o /dev/null -w "%{http_code}" -L --max-time 6 "$cand" 2>/dev/null || true)
+        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 6 "$cand" 2>/dev/null || true)
         if [ "$HTTP_CODE" = "200" ]; then
             DOWNLOAD_URL="$cand"
             echo "PROGRESS:15:매니페스트 기반 직접 다운로드 채널 연결: v${LATEST_TAG}"
@@ -75,7 +75,7 @@ fi
 
 # 1. Check user suite repo releases
 if [ -z "$DOWNLOAD_URL" ] && [ -n "$SUITE_REPO" ]; then
-    SUITE_JSON=$(curl -k -L -s --max-time 15 -A "ArtCraftStudio-Updater" "https://api.github.com/repos/${SUITE_REPO}/releases/latest" 2>/dev/null || true)
+    SUITE_JSON=$(curl -L -s --max-time 15 -A "ArtCraftStudio-Updater" "https://api.github.com/repos/${SUITE_REPO}/releases/latest" 2>/dev/null || true)
     APP_PKG=$(echo "$SUITE_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "${APP_ID}.*(macos|darwin).*\.dmg" | head -n 1 || true)
     if [ -z "$APP_PKG" ]; then
         APP_PKG=$(echo "$SUITE_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "${APP_ID}.*(macos|darwin|universal).*\.(zip|dmg|tar\.gz)" | head -n 1 || true)
@@ -86,7 +86,7 @@ fi
 # 2. Fallback to upstream repository releases
 if [ -z "$DOWNLOAD_URL" ] && [ -n "$REPO_URL" ]; then
     REPO_PATH=$(echo "$REPO_URL" | sed 's|^https://github.com/||')
-    UPSTREAM_JSON=$(curl -k -L -s --max-time 15 -A "ArtCraftStudio-Updater" "https://api.github.com/repos/${REPO_PATH}/releases/latest" 2>/dev/null || true)
+    UPSTREAM_JSON=$(curl -L -s --max-time 15 -A "ArtCraftStudio-Updater" "https://api.github.com/repos/${REPO_PATH}/releases/latest" 2>/dev/null || true)
     LATEST_TAG=$(echo "$UPSTREAM_JSON" | grep -o '"tag_name": *"[^"]*"' | head -n 1 | sed -E 's/.*"v?([^"]*)".*/\1/')
     
     # Prefer macOS architecture-matching DMG
@@ -116,7 +116,7 @@ ARCHIVE_PATH="${TMP_DIR}/package.archive"
 
 # Download using curl
 echo "PROGRESS:25:다운로드 중..."
-curl -k -L --max-time 300 -A "ArtCraftStudio-Updater" "$DOWNLOAD_URL" -o "$ARCHIVE_PATH"
+curl -L --max-time 300 -A "ArtCraftStudio-Updater" "$DOWNLOAD_URL" -o "$ARCHIVE_PATH"
 if [ ! -s "$ARCHIVE_PATH" ]; then
     echo "ERROR: 패키지 다운로드 실패" >&2
     exit 3

@@ -30,10 +30,18 @@ Craft-Studio/
 │   ├── assets/            # App icons, SVG/PNG logos, default window icons
 │   └── src/
 │       ├── main.rs        # Entry point, CLI file argument routing, Viewport & window settings
-│       ├── apps.rs        # App scanner, registry loader, process manager, multi-window runner
+│       ├── apps/          # registry.rs (registry.json) · install.rs (parallel scan, exe detection)
+│       │                  # process.rs (Runner, control ports) · window.rs (Win32 docking/capture)
+│       │                  # state.rs (state.json, log) · format.rs (date/size formatters)
+│       ├── companion/     # AI assistant: mod.rs (state) · panel.rs (UI) · rpc.rs (live app RPC)
+│       │                  # engine.rs (prompt router) · photo.rs · cad.rs · generators.rs
+│       ├── ui/            # Launcher GUI: mod.rs (Launcher) · frame.rs (eframe update loop)
+│       │                  # actions.rs · views.rs (cards/table) · dialogs.rs (update center, settings)
+│       │                  # overlays.rs (toasts, AI dock) · widgets.rs
 │       ├── updater.rs     # 3M-style in-place replacement update manager & GitHub release polling
-│       ├── theme.rs       # Colors, font injection (Malgun Gothic), custom dark design system
-│       └── ui.rs          # Launcher GUI, responsive card grid, update center dialog, settings
+│       ├── assoc.rs       # Windows / macOS file associations
+│       ├── ai_connect.rs, mcp_config_gen.rs  # MCP config sync for AI clients
+│       └── theme.rs       # Colors, font injection (Malgun Gothic), custom dark design system
 ├── scripts/               # Automation PowerShell scripts
 │   ├── build-all.ps1      # Compiles release binary and assembles dist/ bundle
 │   ├── package.ps1        # Creates standalone portable distribution ZIP (release/)
@@ -68,7 +76,7 @@ Craft-Studio/
 1. **Multi-Window Multitasking**:
    - Clicking `[▶ LAUNCH]` on an app must **always open a new independent process/window**.
    - Do **NOT** focus/raise an existing process instead of opening a new one; artists frequently work across multiple projects or open multiple instances of the same tool simultaneously.
-   - PIDs are tracked dynamically in `Runner` (`launcher/src/apps.rs`).
+   - PIDs are tracked dynamically in `Runner` (`launcher/src/apps/process.rs`).
 
 2. **Isolated Work Directory (`SavedFiles/`)**:
    - Every app runs with its working directory set to `<exe_dir>/SavedFiles/<AppName>/`.

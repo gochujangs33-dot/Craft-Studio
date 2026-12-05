@@ -6,9 +6,6 @@ $ErrorActionPreference = "SilentlyContinue"
 $ProgressPreference = "SilentlyContinue"
 
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-try {
-    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-} catch {}
 
 $root = if ($PSScriptRoot) { Split-Path $PSScriptRoot -Parent } else { (Get-Location).Path }
 $registryPath = Join-Path $root "registry.json"
@@ -74,7 +71,7 @@ foreach ($app in $apps) {
         $commits = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 10
     } catch {
         $tmp = Join-Path $env:TEMP ("gh_c_" + [System.Guid]::NewGuid().ToString("N") + ".json")
-        & curl.exe -s -k -L -H "User-Agent: ArtCraftStudio" $apiUrl -o $tmp
+        & curl.exe -s -L -H "User-Agent: ArtCraftStudio" $apiUrl -o $tmp
         if (Test-Path $tmp) {
             $raw = Get-Content $tmp -Raw
             $commits = $raw | ConvertFrom-Json

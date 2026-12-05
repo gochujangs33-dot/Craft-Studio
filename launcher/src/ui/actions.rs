@@ -1,0 +1,230 @@
+//! User actions: launching apps, routing opened files and applying toolbar/menu actions.
+
+#[allow(unused_imports)]
+use super::*;
+
+impl Launcher {
+
+    /// Launches an independent instance (supports opening multiple windows of the same or different apps).
+    pub(super) fn launch(&mut self, ctx: &egui::Context, idx: usize, file: Option<&Path>) {
+        let (id, name, exe, repo, dir, save_dir) = {
+            let e = &self.entries[idx];
+            (e.meta.id.clone(), e.meta.name(), e.exe.clone(), e.meta.repo.clone(), e.dir.clone(), e.save_dir.clone())
+        };
+        let Some(exe) = exe else {
+            self.launch_after_install = Some(id.clone());
+            // Reset batch counters only when nothing else is running, so progress starts at 0%.
+            if !self.updater.has_active_updates() {
+                self.updater.start_batch(1);
+            }
+            // Automatically trigger in-app download and installation then auto-run!
+            if self.updater.update_app(&id, &repo, &dir) {
+                let msg = if self.is_ko() {
+                    format!("{name} 실행을 위해 준비 중입니다. 완료 즉시 자동 실행됩니다...")
+                } else {
+                    format!("Preparing {name}... Will launch automatically when ready.")
+                };
+                self.toast(msg, OK);
+                self.show_progress_modal = true;
+            } else {
+                let msg = if self.is_ko() {
+                    format!("{name} 실행 준비가 이미 진행 중입니다.")
+                } else {
+                    format!("{name} preparation is already in progress.")
+                };
+                self.toast(msg, OK);
+            }
+            return;
+        };
+
+        // Always launch as a new independent process (multi-window multitasking)
+        match self.runner.launch(&id, &exe, &save_dir, file) {
+            Ok(pid) => {
+                apps::log(&format!("launched {id} (pid {pid}) exe={exe:?} file={file:?} save_dir={save_dir:?}"));
+                self.active_companion_app = id.clone();
+                if !id.eq_ignore_ascii_case("solidcraft") && !id.eq_ignore_ascii_case("craft-anything") {
+                    let comp = self.companions.entry(id.clone()).or_insert_with(|| crate::companion::CompanionState::new_for_app(&id, &name));
+                    comp.is_open = true;
+                    if comp.api_key.is_empty() && !self.state.gemini_api_key.is_empty() {
+                        comp.api_key = self.state.gemini_api_key.clone();
+                    }
+                    comp.provider = crate::companion::AiProvider::from_u8(self.state.ai_provider);
+                }
+                self.state.last_opened.insert(id.clone(), apps::now_secs());
+                let run_count = self.runner.pids(&id).len();
+                let what = if self.is_ko() {
+                    if run_count > 1 {
+                        format!("{name} 새 창 실행 (현재 {run_count}개 창)")
+                    } else {
+                        format!("{name} 실행 완료")
+                    }
+                } else {
+                    if run_count > 1 {
+                        format!("Opened new window for {name} ({run_count} running)")
+                    } else {
+                        format!("Launched {name}")
+                    }
+                };
+                self.toast(what, OK);
+                if self.state.minimize_on_open {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                }
+            }
+            Err(err) => {
+                apps::log(&format!("failed to open {id}: {err}"));
+                let msg = if self.is_ko() {
+                    format!("{name} 실행 실패: {err}")
+                } else {
+                    format!("Could not open {name}: {err}")
+                };
+                self.toast(msg, ERR);
+            }
+        }
+        self.refresh_status();
+    }
+
+    pub(super) fn open_file(&mut self, ctx: &egui::Context, path: &Path) {
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        match self.entries.iter().position(|e| e.meta.extensions.iter().any(|x| *x == ext)) {
+            Some(idx) => {
+                if ext == "indd" || ext == "indt" {
+                    let tip = if self.is_ko() {
+                        "💡 인디자인 파일은 어도비 인디자인에서 '내보내기(Export) ▸ IDML(*.idml)'로 저장된 파일이 가장 정확하게 호환됩니다."
+                    } else {
+                        "💡 InDesign files open best when exported as InDesign Markup (.idml)."
+                    };
+                    self.toast(tip, MUTED);
+                }
+                self.launch(ctx, idx, Some(path));
+            }
+            None => {
+                let msg = if self.is_ko() {
+                    format!(".{ext} 확장자를 열 수 있는 Craft 앱이 없습니다.")
+                } else {
+                    format!("No Craft app opens .{ext} files")
+                };
+                self.toast(msg, ERR);
+            }
+        }
+    }
+
+    pub(super) fn apply_action(&mut self, ctx: &egui::Context, a: Action) {
+        match a {
+            Action::Open(i) => self.launch(ctx, i, None),
+            Action::Folder(p) => {
+                let _ = std::fs::create_dir_all(&p);
+                #[cfg(windows)]
+                let res = std::process::Command::new("explorer").arg(&p).spawn();
+                #[cfg(target_os = "macos")]
+                let res = std::process::Command::new("open").arg(&p).spawn();
+                #[cfg(all(not(windows), not(target_os = "macos")))]
+                let res = std::process::Command::new("xdg-open").arg(&p).spawn();
+                if let Err(e) = res {
+                    self.toast(format!("Could not open folder: {e}"), ERR);
+                }
+            }
+            Action::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
+            Action::Rescan => {
+                self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
+                self.refresh_status();
+                let n = self.entries.len();
+                let msg = if self.is_ko() {
+                    format!("앱 및 저장 폴더 다시 스캔: 총 {n}개 프로그램 등록됨")
+                } else {
+                    format!("Rescanned apps: {n} apps loaded")
+                };
+                self.toast(msg, MUTED);
+            }
+            Action::CheckUpdates => {
+                self.manual_check_requested = true;
+                let repos: Vec<(String, String, bool)> = self
+                    .entries
+                    .iter()
+                    .map(|e| {
+                        let is_custom = self.state.custom_repos.contains_key(&e.meta.id);
+                        let r = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
+                        (e.meta.id.clone(), r, is_custom)
+                    })
+                    .collect();
+                self.updater.check_all_updates(repos);
+                let msg = if self.is_ko() {
+                    "최신 버전 정보를 확인하고 있습니다..."
+                } else {
+                    "Checking GitHub for latest app releases..."
+                };
+                self.toast(msg, OK);
+            }
+            Action::Update(i) => {
+                let e = &self.entries[i];
+                let name = e.meta.name();
+                if self.runner.is_running(&e.meta.id) {
+                    let msg = if self.is_ko() {
+                        format!("{name} 실행 중입니다. 프로그램을 종료한 후 업데이트를 진행해주세요.")
+                    } else {
+                        format!("{name} is currently running. Please close it before updating.")
+                    };
+                    self.toast(msg, ERR);
+                } else if !self.updater.is_updating(&e.meta.id) {
+                    if !self.updater.has_active_updates() {
+                        self.updater.start_batch(1);
+                    }
+                    self.show_progress_modal = true;
+                    let target_repo = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
+                    self.updater.update_app(&e.meta.id, &target_repo, &e.dir);
+                    let msg = if self.is_ko() {
+                        format!("{name} 최신 버전 다운로드 및 업데이트 진행 중...")
+                    } else {
+                        format!("Updating {name} to latest version...")
+                    };
+                    self.toast(msg, OK);
+                }
+            }
+            Action::UpdateAll => {
+                let mut targets: Vec<(String, String, PathBuf)> = Vec::new();
+                for e in &self.entries {
+                    if self.runner.is_running(&e.meta.id) || self.updater.is_updating(&e.meta.id) {
+                        continue;
+                    }
+                    let has_update = if let (Some(cur), Some(lat)) = (&e.version, self.updater.latest_version(&e.meta.id)) {
+                        crate::updater::is_newer(&lat, cur)
+                    } else {
+                        false
+                    };
+                    if has_update {
+                        let repo = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
+                        targets.push((e.meta.id.clone(), repo, e.dir.clone()));
+                    }
+                }
+
+                if targets.is_empty() {
+                    let msg = if self.is_ko() {
+                        "모든 프로그램이 이미 최신 상태입니다."
+                    } else {
+                        "All programs are already up to date."
+                    };
+                    self.toast(msg, OK);
+                } else {
+                    let count = targets.len();
+                    self.updater.start_batch(count);
+                    self.show_progress_modal = true;
+                    for (id, repo, dir) in targets {
+                        self.updater.update_app(&id, &repo, &dir);
+                    }
+                    let msg = if self.is_ko() {
+                        format!("{count}개 프로그램 일괄 업데이트 시작...")
+                    } else {
+                        format!("Started updating {count} apps...")
+                    };
+                    self.toast(msg, OK);
+                }
+            }
+            Action::EditRepo(id) => {
+                let cur = self.state.custom_repos.get(&id).cloned().unwrap_or_else(|| {
+                    self.entries.iter().find(|e| e.meta.id == id).map(|e| e.meta.repo.clone()).unwrap_or_default()
+                });
+                self.repo_editor_input = cur;
+                self.repo_editor_app = Some(id);
+            }
+        }
+    }
+}

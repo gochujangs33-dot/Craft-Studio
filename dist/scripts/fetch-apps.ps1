@@ -10,9 +10,6 @@ $ProgressPreference = "SilentlyContinue"
 
 # Enable TLS 1.2
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-try {
-    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-} catch {}
 
 $root     = if ($PSScriptRoot) { Split-Path $PSScriptRoot -Parent } else { (Get-Location).Path }
 $regPath  = Join-Path $root "registry.json"
@@ -33,7 +30,7 @@ foreach ($app in $registry.apps) {
     
     # 1. Direct redirect inspection (Bypasses GitHub API rate limits completely)
     $latestTag = ""
-    $effUrl = & curl.exe -s -k -I -L -o NUL -w "%{url_effective}" "https://github.com/$repo/releases/latest"
+    $effUrl = & curl.exe -s -I -L -o NUL -w "%{url_effective}" "https://github.com/$repo/releases/latest"
     if ($effUrl -match '/tag/(v?[0-9\.]+)') {
         $latestTag = ($Matches[1] -replace '^v', '')
     }
@@ -41,7 +38,7 @@ foreach ($app in $registry.apps) {
     # Fallback to API if redirect inspection failed
     if (-not $latestTag) {
         $tmp = Join-Path $env:TEMP ("gh_fetch_" + [System.Guid]::NewGuid().ToString("N") + ".json")
-        & curl.exe -s -k -L -H "User-Agent: ArtCraftStudio" "https://api.github.com/repos/$repo/releases/latest" -o $tmp
+        & curl.exe -s -L -H "User-Agent: ArtCraftStudio" "https://api.github.com/repos/$repo/releases/latest" -o $tmp
         if (Test-Path $tmp) {
             $raw = Get-Content $tmp -Raw -Encoding UTF8
             $rel = $raw | ConvertFrom-Json
@@ -77,11 +74,11 @@ foreach ($app in $registry.apps) {
     $downloadUrl = "https://github.com/$repo/releases/download/v$latestTag/$assetName"
     
     # Check if download URL is accessible
-    $httpCode = & curl.exe -s -k -I -o NUL -w "%{http_code}" -L $downloadUrl
+    $httpCode = & curl.exe -s -I -o NUL -w "%{http_code}" -L $downloadUrl
     if ($httpCode -ne "200") {
         # Try without 'v' prefix in download url
         $downloadUrlNoV = "https://github.com/$repo/releases/download/$latestTag/$assetName"
-        $httpCode2 = & curl.exe -s -k -I -o NUL -w "%{http_code}" -L $downloadUrlNoV
+        $httpCode2 = & curl.exe -s -I -o NUL -w "%{http_code}" -L $downloadUrlNoV
         if ($httpCode2 -eq "200") {
             $downloadUrl = $downloadUrlNoV
         } else {
@@ -93,7 +90,7 @@ foreach ($app in $registry.apps) {
     $zip = Join-Path $cacheDir $assetName
     if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 1000 -or $Force) {
         Write-Host "[get ] $id v$latestTag <- $assetName" -ForegroundColor Yellow
-        & curl.exe -k -L -A "ArtCraftStudio" "$downloadUrl" -o "$zip"
+        & curl.exe -L -A "ArtCraftStudio" "$downloadUrl" -o "$zip"
         if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 1000) {
             Write-Warning "[fail] Failed to download $assetName"
             continue

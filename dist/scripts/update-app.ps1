@@ -1,4 +1,4 @@
-# In-place Replacement Updater for ArtCraft apps
+﻿# In-place Replacement Updater for ArtCraft apps
 param(
     [Parameter(Mandatory=$true)]
     [string]$AppId,
@@ -17,17 +17,27 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-# Enable TLS 1.2 and trust certificate for environments behind corporate / Zscaler SSL inspection
+# The launcher parses PROGRESS lines from stdout as UTF-8; without this, Korean text is
+# emitted in the OEM code page (CP949) and the launcher cannot read it.
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+$OutputEncoding = [System.Text.Encoding]::UTF8
+
+# Enable TLS 1.2. Certificates are always verified: this script downloads executables, so
+# accepting any certificate would let a network attacker swap them. curl.exe and .NET both use
+# the Windows certificate store, so corporate / Zscaler roots installed there keep working.
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-try {
-    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-} catch {}
+
+# Returns $true if the URL is reachable, fetching only the first byte instead of the whole asset.
+function Test-RemoteAsset([string]$Url) {
+    $code = & curl.exe -s -L -r 0-0 -w "%{http_code}" "$Url" -o NUL --max-time 8
+    return ($code -eq "200" -or $code -eq "206")
+}
 
 function Get-RemoteJson([string]$Url) {
-    # 1. Try curl.exe with -k (bypasses untrusted root cert / corporate SSL inspection) and -A
+    # 1. Try curl.exe first (uses the Windows certificate store)
     $tmpJson = Join-Path $env:TEMP ("artcraft_net_" + [System.Guid]::NewGuid().ToString("N") + ".json")
     try {
-        & curl.exe -k -L -s --max-time 15 -A "ArtCraftStudio-Updater" "$Url" -o "$tmpJson"
+        & curl.exe -L -s --max-time 15 -A "ArtCraftStudio-Updater" "$Url" -o "$tmpJson"
         if ($LASTEXITCODE -eq 0 -and (Test-Path $tmpJson)) {
             $raw = Get-Content $tmpJson -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
             if ($raw -and ($raw.Trim().StartsWith("{") -or $raw.Trim().StartsWith("["))) {
@@ -83,8 +93,7 @@ if (-not $downloadUrl) {
             "https://github.com/$SuiteRepo/releases/latest/download/$assetCandidate"
         )
         foreach ($u in $candUrls) {
-            $code = & curl.exe -k -s -L -w "%{http_code}" "$u" -o NUL --max-time 8
-            if ($code -eq "200") {
+            if (Test-RemoteAsset $u) {
                 $downloadUrl = $u
                 $latestTag = $tagCandidate
                 $zipName = $assetCandidate
@@ -154,8 +163,7 @@ if (-not $downloadUrl) {
     foreach ($r in $probeRepos) {
         foreach ($fa in $fallbackAssets) {
             $testUrl = "https://github.com/$r/releases/latest/download/$fa"
-            $code = & curl.exe -k -s -L -w "%{http_code}" "$testUrl" -o NUL --max-time 8
-            if ($code -eq "200") {
+            if (Test-RemoteAsset $testUrl) {
                 $downloadUrl = $testUrl
                 $zipName = $fa
                 Write-Output "PROGRESS:15:직접 자산 프로브 연결 성공: $zipName"
@@ -210,7 +218,7 @@ if ($foundLocal) {
     try {
         $pinfo = New-Object System.Diagnostics.ProcessStartInfo
         $pinfo.FileName = "curl.exe"
-        $pinfo.Arguments = "-k -L --max-time 300 -A ArtCraftStudio-Updater `"$downloadUrl`" -o `"$zipPath`""
+        $pinfo.Arguments = "-L --fail --max-time 300 -A ArtCraftStudio-Updater `"$downloadUrl`" -o `"$zipPath`""
         $pinfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
         $pinfo.CreateNoWindow = $true
         $pinfo.UseShellExecute = $false
@@ -232,9 +240,9 @@ if ($foundLocal) {
                     $mbGot = [math]::Round($curLen / 1MB, 1)
                     if ($expectedBytes -gt 0) {
                         $mbTot = [math]::Round($expectedBytes / 1MB, 1)
-                        Write-Output "PROGRESS:$pct:다운로드 중 ($mbGot MB / $mbTot MB)"
+                        Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB / $mbTot MB)"
                     } else {
-                        Write-Output "PROGRESS:$pct:다운로드 중 ($mbGot MB)"
+                        Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB)"
                     }
                 }
             }
@@ -246,7 +254,7 @@ if ($foundLocal) {
         }
     } catch {}
 
-    # Method 2: Fallback to .NET WebClient with Certificate bypass
+    # Method 2: Fallback to .NET WebClient
     if (-not $downloadOk) {
         Write-Output "PROGRESS:35:대체 다운로드 채널 연결 중..."
         try {
@@ -295,7 +303,10 @@ if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
 
 Write-Output "PROGRESS:88:실행 중인 프로세스 확인 및 안전 종료..."
 # Ensure target process is closed before replacing files
-Get-Process -Name $AppId, "${AppId}-desktop", "hop-desktop", "HOP" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+# Only this app's processes: HOP's process names apply only when updating HOP itself.
+$procNames = @($AppId, "${AppId}-desktop")
+if ($AppId -eq "hop") { $procNames += @("hop-desktop", "HOP") }
+Get-Process -Name $procNames -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 300
 
 Write-Output "PROGRESS:92:기존 바이너리 임시 안전 백업 중..."

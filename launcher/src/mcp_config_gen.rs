@@ -585,6 +585,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "writes real AI tool configs (Claude Desktop, Cursor, .mcp.json); run with --ignored"]
     fn test_sync_real_apps_to_workspace_mcp() {
         let reg = crate::apps::load_registry(Path::new(".."));
         let entries = crate::apps::scan(
@@ -601,6 +602,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "writes real AI tool configs (Claude Desktop, Cursor, .mcp.json); run with --ignored"]
     fn test_sync_all_ai_mcp_configs_execution() {
         let reg = crate::apps::load_registry(Path::new(".."));
         let entries = crate::apps::scan(
