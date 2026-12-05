@@ -384,9 +384,16 @@ pub(super) fn process_ai_request(
                 별도로 저장하거나 창을 다시 열 필요 없이 캔버스에서 바로 확인하실 수 있습니다."
             );
         } else {
-            reply.push_str(
-                "⚡ PhotoCraft 화면에 즉시 수정 사항이 적용되었습니다!"
-            );
+            // The canvas could not be reloaded over RPC: PhotoCraft is not running on its control
+            // port, or the file is outside SavedFiles (automation can only open files there).
+            // The edit is saved and was pasted via the clipboard as a fallback.
+            reply.push_str(&format!(
+                "💾 수정한 이미지를 파일에 저장했습니다: {}\n\
+                PhotoCraft 화면을 자동으로 다시 불러오지는 못해 클립보드로 붙여넣기를 시도했습니다.\n\
+                캔버스에 반영되지 않았다면 PhotoCraft에서 이 파일을 다시 열어 주세요.\n\
+                (자동 반영은 작업 저장 폴더(SavedFiles) 안의 파일에서만 동작합니다.)",
+                active_path.display()
+            ));
         }
 
         if api_key.is_empty() {

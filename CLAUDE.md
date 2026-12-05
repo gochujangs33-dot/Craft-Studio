@@ -97,6 +97,7 @@ Craft-Studio/
 6. **Control-RPC Token**:
    - Never hard-code a control token. Use `apps::control_token()`: a random per-install token (OS CSPRNG) stored in `%APPDATA%\ArtCraftStudio\control.token`, passed to apps via `<ID>_CONTROL_TOKEN` / `ARTCRAFT_CONTROL_TOKEN` and to MCP bridges via `--control-token`.
    - On startup `ai_connect::refresh_stale_token_configs` rewrites ArtCraft MCP entries that still carry an old token; configs without ArtCraft entries are never touched, and workspace `.mcp.json` files (which may be committed) are only written by the manual Settings sync.
+   - Automation (control RPC / MCP) may only read and write inside the SavedFiles base: `apps::automation_root(save_dir)` feeds `<ID>_AUTOMATION_READ_ROOT` / `_WRITE_ROOT`. Never widen it to a drive root.
 
 ---
 

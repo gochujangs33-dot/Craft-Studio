@@ -328,7 +328,10 @@ mod tests {
         let token = crate::apps::control_token().to_string();
 
         let exe = std::path::Path::new("../dist/apps/photocraft/photocraft.exe");
-        let root = format!("{}/", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()));
+        // Same automation root the launcher passes: the SavedFiles base.
+        let save_dir = tmp.join("SavedFiles").join("PhotoCraft");
+        std::fs::create_dir_all(&save_dir).unwrap();
+        let root = crate::apps::automation_root(&save_dir);
         let mut child = Command::new(exe)
             .args(["--control", "49152"])
             .env("PHOTOCRAFT_CONTROL_TOKEN", &token)
@@ -349,8 +352,8 @@ mod tests {
         }
         let mut rpc = rpc.expect("photocraft control port");
 
-        let a = tmp.join("a.png");
-        let b = tmp.join("b.png");
+        let a = save_dir.join("a.png");
+        let b = save_dir.join("b.png");
         image::RgbaImage::new(64, 64).save(&a).unwrap();
         image::RgbaImage::new(64, 64).save(&b).unwrap();
         let s = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
@@ -375,8 +378,20 @@ mod tests {
         assert_eq!((doc["width"].as_u64(), doc["height"].as_u64()), (Some(32), Some(16)), "new pixels shown");
 
         // 2. A failed open closes nothing.
-        assert!(!photocraft_live_reload_document(&tmp.join("missing.png")));
+        assert!(!photocraft_live_reload_document(&save_dir.join("missing.png")));
         assert_eq!(photocraft_tabs(&mut rpc).len(), 2, "no tab closed on failure");
+
+        // 3. Automation is confined to SavedFiles: a file outside it is refused, and a reload of
+        //    it changes nothing.
+        let outside_dir = tmp.join("outside");
+        std::fs::create_dir_all(&outside_dir).unwrap();
+        let c = outside_dir.join("c.png");
+        image::RgbaImage::new(8, 8).save(&c).unwrap();
+        let refused = rpc.call("app.open", serde_json::json!({ "path": s(&c) }));
+        println!("open outside SavedFiles -> {refused:?}");
+        assert!(refused.is_err(), "file outside the automation root must be refused");
+        assert!(!photocraft_live_reload_document(&c));
+        assert_eq!(photocraft_tabs(&mut rpc).len(), 2, "outside reload changed no tabs");
 
         let _ = child.kill();
         let _ = std::fs::remove_dir_all(&tmp);

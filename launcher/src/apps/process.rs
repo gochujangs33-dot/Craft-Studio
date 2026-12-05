@@ -114,6 +114,29 @@ fn port_is_free(port: u16) -> bool {
     std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
 }
 
+/// Folder Craft apps may read and write through automation (control RPC / MCP): the
+/// SavedFiles base that holds every app's work folder (`save_dir` is `<base>/<AppName>`).
+/// The whole base, not just this app's folder, so a document the companion generated for one
+/// app can be opened by another. Follows a custom SavedFiles location.
+pub fn automation_root(save_dir: &Path) -> PathBuf {
+    save_dir
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(save_dir)
+        .to_path_buf()
+}
+
+/// Sets the automation read/write root env vars for `id` on `cmd`. Automation used to get the
+/// whole system drive, letting any connected AI client read or overwrite any file on it.
+fn set_automation_roots(cmd: &mut Command, id: &str, save_dir: &Path) {
+    let root = automation_root(save_dir);
+    let upper = id.to_uppercase();
+    cmd.env(format!("{upper}_AUTOMATION_READ_ROOT"), &root);
+    cmd.env(format!("{upper}_AUTOMATION_WRITE_ROOT"), &root);
+    cmd.env("ARTCRAFT_AUTOMATION_READ_ROOT", &root);
+    cmd.env("ARTCRAFT_AUTOMATION_WRITE_ROOT", &root);
+}
+
 #[derive(Default)]
 pub struct Runner {
     children: HashMap<String, Vec<Child>>,
@@ -161,6 +184,7 @@ impl Runner {
                 cmd.env(format!("{upper}_CONTROL_TOKEN"), control_token());
                 cmd.env("ARTCRAFT_CONTROL_PORT", &port_str);
                 cmd.env("ARTCRAFT_CONTROL_TOKEN", control_token());
+                set_automation_roots(&mut cmd, id, save_dir);
             }
             let child = cmd.spawn()?;
             let pid = child.id();
@@ -211,14 +235,8 @@ impl Runner {
             cmd.env("ARTCRAFT_CONTROL_PORT", &port_str);
             cmd.env("ARTCRAFT_CONTROL_TOKEN", control_token());
 
-            // 3. Automation read & write sandboxes
-            let root = std::env::var("SystemDrive")
-                .map(|d| format!("{d}/"))
-                .unwrap_or_else(|_| if cfg!(windows) { "C:/".to_string() } else { "/".to_string() });
-            cmd.env(format!("{upper}_AUTOMATION_READ_ROOT"), &root);
-            cmd.env(format!("{upper}_AUTOMATION_WRITE_ROOT"), &root);
-            cmd.env("ARTCRAFT_AUTOMATION_READ_ROOT", &root);
-            cmd.env("ARTCRAFT_AUTOMATION_WRITE_ROOT", &root);
+            // 3. Automation read & write sandbox: the SavedFiles folder only
+            set_automation_roots(&mut cmd, id, save_dir);
         }
 
         if let Some(f) = file {
@@ -267,6 +285,14 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automation_root_is_the_savedfiles_base() {
+        let base = Path::new("D:/Work/SavedFiles");
+        assert_eq!(automation_root(&base.join("PhotoCraft")), base);
+        // Defensive: a bare folder name has no parent to widen to.
+        assert_eq!(automation_root(Path::new("SavedFiles")), Path::new("SavedFiles"));
+    }
 
     #[test]
     fn busy_fixed_port_falls_back_to_a_free_one() {
