@@ -7,7 +7,6 @@ use serde_json::{json, Map, Value};
 use std::path::{Path, PathBuf};
 
 pub const PREFIX: &str = "artcraft-";
-pub const DEFAULT_CONTROL_TOKEN: &str = crate::apps::COMMON_CONTROL_TOKEN;
 
 /// Returns the control port for an app.
 /// Delegates to `crate::apps::get_app_control_port` (PhotoCraft=49152, VectorCraft=49153, FilmCraft=49154, ...).
@@ -221,7 +220,8 @@ pub fn generate_mcp_server_entries(
 
         let port = get_app_port(id, e.meta.order);
         let saves_dir = saves_base.map(|s| s.join(e.meta.name())).unwrap_or_else(|| e.save_dir.clone());
-        let args = get_bridge_args(id, port, DEFAULT_CONTROL_TOKEN, Some(&saves_dir));
+        let token = crate::apps::control_token();
+        let args = get_bridge_args(id, port, token, Some(&saves_dir));
 
         let server_name = format!("{PREFIX}{id}");
         let mut entry_obj = Map::new();
@@ -231,10 +231,10 @@ pub fn generate_mcp_server_entries(
         // Inject bridge environment variables for live connection
         let mut env_map = Map::new();
         env_map.insert("ARTCRAFT_BRIDGE_PORT".to_string(), json!(port.to_string()));
-        env_map.insert("ARTCRAFT_CONTROL_TOKEN".to_string(), json!(DEFAULT_CONTROL_TOKEN));
+        env_map.insert("ARTCRAFT_CONTROL_TOKEN".to_string(), json!(token));
         let upper = id.to_ascii_uppercase().replace('-', "_");
         env_map.insert(format!("{upper}_CONTROL_PORT"), json!(port.to_string()));
-        env_map.insert(format!("{upper}_CONTROL_TOKEN"), json!(DEFAULT_CONTROL_TOKEN));
+        env_map.insert(format!("{upper}_CONTROL_TOKEN"), json!(token));
         entry_obj.insert("env".to_string(), Value::Object(env_map));
 
         result.push((server_name, Value::Object(entry_obj)));
@@ -523,7 +523,8 @@ mod tests {
 
     #[test]
     fn test_bridge_arguments_formatting() {
-        let token = DEFAULT_CONTROL_TOKEN;
+        let token = "ab".repeat(32);
+        let token = token.as_str();
         let photo_args = get_bridge_args("photocraft", 49152, token, None);
         assert_eq!(photo_args[0], "mcp");
         assert_eq!(photo_args[1], "--bridge");

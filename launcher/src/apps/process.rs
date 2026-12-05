@@ -3,8 +3,67 @@
 #[allow(unused_imports)]
 use super::*;
 
-pub const COMMON_CONTROL_TOKEN: &str =
+/// The fixed token older releases shipped in source. Never accepted as a stored token, so an
+/// install that still has it (or a hand-copied one) gets a fresh random token instead.
+pub const LEGACY_CONTROL_TOKEN: &str =
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+/// File (inside the launcher's per-user data dir) that holds this installation's control token.
+pub const CONTROL_TOKEN_FILE: &str = "control.token";
+
+/// Control-RPC token shared by the launcher, the Craft apps it starts and their MCP bridges.
+///
+/// It is random per installation (32 bytes from the OS CSPRNG, hex-encoded) and stored in
+/// `data_dir()/control.token` so MCP configs written into AI clients stay valid across launcher
+/// restarts. Only processes running as this user can read it, unlike the old compile-time
+/// constant that every local process knew.
+pub fn control_token() -> &'static str {
+    static TOKEN: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    TOKEN.get_or_init(|| load_or_create_control_token(&data_dir().join(CONTROL_TOKEN_FILE)))
+}
+
+fn is_valid_control_token(t: &str) -> bool {
+    t.len() == 64 && t.bytes().all(|b| b.is_ascii_hexdigit()) && !t.eq_ignore_ascii_case(LEGACY_CONTROL_TOKEN)
+}
+
+/// Reads the token stored at `path`, or creates, stores and returns a new random one.
+pub(crate) fn load_or_create_control_token(path: &Path) -> String {
+    if let Ok(s) = std::fs::read_to_string(path) {
+        let t = s.trim();
+        if is_valid_control_token(t) {
+            return t.to_ascii_lowercase();
+        }
+    }
+
+    let mut bytes = [0u8; 32];
+    getrandom::getrandom(&mut bytes).expect("OS random number generator unavailable");
+    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    match write_private_file(path, token.as_bytes()) {
+        Ok(()) => log("created a new per-install control token"),
+        // The token still works for this session; it is regenerated (and stale MCP configs
+        // refreshed) on the next start.
+        Err(e) => log(&format!("could not store control token at {}: {e}", path.display())),
+    }
+    token
+}
+
+/// Writes `data` to `path`, readable only by the current user on Unix (mode 0600). On Windows
+/// the file lives under %APPDATA%, whose ACL already limits it to the user.
+fn write_private_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(path)?;
+    f.write_all(data)
+}
 
 /// Returns the assigned control port for Craft applications.
 /// PhotoCraft is 49152, VectorCraft is 49153, FilmCraft is 49154, ... HopCraft is 49165.
@@ -75,9 +134,9 @@ impl Runner {
                 let port_str = port.to_string();
                 let upper = id.to_uppercase();
                 cmd.env(format!("{upper}_CONTROL_PORT"), &port_str);
-                cmd.env(format!("{upper}_CONTROL_TOKEN"), COMMON_CONTROL_TOKEN);
+                cmd.env(format!("{upper}_CONTROL_TOKEN"), control_token());
                 cmd.env("ARTCRAFT_CONTROL_PORT", &port_str);
-                cmd.env("ARTCRAFT_CONTROL_TOKEN", COMMON_CONTROL_TOKEN);
+                cmd.env("ARTCRAFT_CONTROL_TOKEN", control_token());
             }
             let child = cmd.spawn()?;
             let pid = child.id();
@@ -122,11 +181,11 @@ impl Runner {
 
             // 1. App-specific control port and token (e.g. PHOTOCRAFT_CONTROL_PORT)
             cmd.env(format!("{upper}_CONTROL_PORT"), &port_str);
-            cmd.env(format!("{upper}_CONTROL_TOKEN"), COMMON_CONTROL_TOKEN);
+            cmd.env(format!("{upper}_CONTROL_TOKEN"), control_token());
 
             // 2. Generic ArtCraft suite control environment variables
             cmd.env("ARTCRAFT_CONTROL_PORT", &port_str);
-            cmd.env("ARTCRAFT_CONTROL_TOKEN", COMMON_CONTROL_TOKEN);
+            cmd.env("ARTCRAFT_CONTROL_TOKEN", control_token());
 
             // 3. Automation read & write sandboxes
             let root = std::env::var("SystemDrive")
@@ -178,5 +237,52 @@ impl Runner {
 
     pub fn pids(&self, id: &str) -> Vec<u32> {
         self.children.get(id).map(|v| v.iter().map(Child::id).collect()).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_token_path(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("artcraft_token_test_{tag}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir.join("control.token")
+    }
+
+    #[test]
+    fn creates_random_token_and_reuses_it() {
+        let path = temp_token_path("create");
+        let first = load_or_create_control_token(&path);
+        assert!(is_valid_control_token(&first));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), first);
+        assert_eq!(load_or_create_control_token(&path), first, "stored token must be reused");
+
+        let other = load_or_create_control_token(&temp_token_path("create2"));
+        assert_ne!(first, other, "two installs must not share a token");
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
+    }
+
+    #[test]
+    fn replaces_legacy_or_malformed_token() {
+        for (tag, bad) in [("legacy", LEGACY_CONTROL_TOKEN), ("short", "abc123"), ("nonhex", &"zz".repeat(32))] {
+            let path = temp_token_path(tag);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, bad).unwrap();
+            let t = load_or_create_control_token(&path);
+            assert!(is_valid_control_token(&t), "{tag}: got {t}");
+            assert_ne!(t, bad);
+            let _ = std::fs::remove_dir_all(path.parent().unwrap());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn token_file_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+        let path = temp_token_path("perm");
+        load_or_create_control_token(&path);
+        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 }

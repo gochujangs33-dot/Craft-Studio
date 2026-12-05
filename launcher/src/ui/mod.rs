@@ -171,6 +171,9 @@ impl Launcher {
 
         // Auto-register Windows file associations on startup if missing or moved to a new PC/folder.
         crate::assoc::ensure_registered_for_current_path(&launcher.entries);
+        // Keep AI-client MCP entries in step with this install's control token (also migrates
+        // configs written with the old hard-coded token). Only touches files that need it.
+        crate::ai_connect::refresh_stale_token_configs(&launcher.entries);
 
         // 3M-style Startup Auto-Check: automatically match versions from GitHub on launch
         let repos: Vec<(String, String, bool)> = launcher

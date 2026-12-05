@@ -16,7 +16,7 @@ pub fn photocraft_live_reload_document(file_path: &Path) -> bool {
     let Some(port) = crate::apps::get_app_control_port("photocraft") else {
         return false;
     };
-    let token = crate::apps::COMMON_CONTROL_TOKEN;
+    let token = crate::apps::control_token();
 
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) else {
@@ -92,7 +92,7 @@ pub fn app_rpc_call(app_id: &str, method: &str, params: &serde_json::Value) -> O
     let mut line = String::new();
 
     // Some apps require auth, others reply "unknown method" which is harmless
-    let auth = serde_json::json!({"id": 1, "method": "auth", "params": {"token": crate::apps::COMMON_CONTROL_TOKEN}});
+    let auth = serde_json::json!({"id": 1, "method": "auth", "params": {"token": crate::apps::control_token()}});
     stream.write_all(format!("{auth}\n").as_bytes()).ok()?;
     reader.read_line(&mut line).ok()?;
 
@@ -186,7 +186,7 @@ pub fn solidcraft_live_execute_commands(commands: &[serde_json::Value]) -> Resul
     let _ = stream.set_read_timeout(Some(Duration::from_millis(2000)));
     let _ = stream.set_write_timeout(Some(Duration::from_millis(2000)));
 
-    let mut token = crate::apps::COMMON_CONTROL_TOKEN.to_string();
+    let mut token = crate::apps::control_token().to_string();
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         let token_path = PathBuf::from(local_app_data)
             .join("SolidCraft")

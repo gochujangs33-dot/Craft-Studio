@@ -94,6 +94,10 @@ Craft-Studio/
    - Tooltip delay is configured to `0.0s` (`s.interaction.tooltip_delay = 0.0_f32`) for instantaneous card hover descriptions.
    - The card grid calculates columns dynamically (`cols.clamp(2, 6)`) and splits widths evenly across available viewport width.
 
+6. **Control-RPC Token**:
+   - Never hard-code a control token. Use `apps::control_token()`: a random per-install token (OS CSPRNG) stored in `%APPDATA%\ArtCraftStudio\control.token`, passed to apps via `<ID>_CONTROL_TOKEN` / `ARTCRAFT_CONTROL_TOKEN` and to MCP bridges via `--control-token`.
+   - On startup `ai_connect::refresh_stale_token_configs` rewrites ArtCraft MCP entries that still carry an old token; configs without ArtCraft entries are never touched.
+
 ---
 
 ## 🧩 How to Add a New App to the Suite

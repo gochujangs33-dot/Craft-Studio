@@ -380,6 +380,80 @@ pub fn connect(client: Client, entries: &[AppEntry]) -> Result<usize, String> {
     Ok(n)
 }
 
+/// True when `content` holds a 64-hex-digit control token other than `current`, i.e. ArtCraft
+/// entries written with an older (or the old public) token that the apps no longer accept.
+/// Content with no token at all is not stale: some clients only store `args` without one.
+pub fn has_stale_control_token(content: &str, current: &str) -> bool {
+    if !content.contains(PREFIX) {
+        return false;
+    }
+    let bytes = content.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_hexdigit() {
+            let start = i;
+            while i < bytes.len() && bytes[i].is_ascii_hexdigit() {
+                i += 1;
+            }
+            if i - start == 64 && !content[start..i].eq_ignore_ascii_case(current) {
+                return true;
+            }
+        } else {
+            i += 1;
+        }
+    }
+    false
+}
+
+/// Re-writes the ArtCraft MCP entries of every AI client config that still carries a stale
+/// control token, so existing connections keep working after the token changes (e.g. the
+/// upgrade away from the old hard-coded token). Configs without ArtCraft entries, or already
+/// using the current token, are left untouched. Returns how many files were refreshed.
+pub fn refresh_stale_token_configs(entries: &[AppEntry]) -> usize {
+    let token = crate::apps::control_token();
+    let is_stale = |path: &Path| {
+        std::fs::read_to_string(path).map(|c| has_stale_control_token(&c, token)).unwrap_or(false)
+    };
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut refreshed = 0usize;
+
+    for client in Client::ALL {
+        let Some(path) = client.config_path() else { continue };
+        seen.push(path.clone());
+        if is_stale(&path) {
+            match connect(client, entries) {
+                Ok(_) => refreshed += 1,
+                Err(e) => log(&format!("ai_connect: could not refresh {} token: {e}", client.label())),
+            }
+        }
+    }
+
+    // Extra locations the "sync all" button also writes (Cursor extension, MSIX Claude, workspace).
+    let extra = crate::mcp_config_gen::get_cursor_mcp_paths()
+        .into_iter()
+        .chain(crate::mcp_config_gen::get_claude_desktop_mcp_paths())
+        .chain(crate::mcp_config_gen::get_antigravity_mcp_paths());
+    let mut servers: Option<Vec<(String, Value)>> = None;
+    for path in extra {
+        if seen.contains(&path) {
+            continue;
+        }
+        seen.push(path.clone());
+        if is_stale(&path) {
+            let servers = servers.get_or_insert_with(|| server_entries(entries));
+            match crate::mcp_config_gen::merge_mcp_json_file(&path, servers) {
+                Ok(_) => refreshed += 1,
+                Err(e) => log(&format!("ai_connect: could not refresh token in {}: {e}", path.display())),
+            }
+        }
+    }
+
+    if refreshed > 0 {
+        log(&format!("ai_connect: refreshed control token in {refreshed} AI client config(s)"));
+    }
+    refreshed
+}
+
 /// Removes every `artcraft-*` server from the client's config.
 pub fn disconnect(client: Client) -> Result<usize, String> {
     let path = client.config_path().ok_or("no home directory")?;
@@ -430,6 +504,24 @@ mod tests {
         assert!(path.with_extension("json.artcraft-backup").is_file());
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn stale_token_detection() {
+        let cur = "ab".repeat(32);
+        let legacy = crate::apps::LEGACY_CONTROL_TOKEN;
+        let entry = |tok: &str| format!(r#"{{"mcpServers":{{"artcraft-photocraft":{{"args":["--control-token","{tok}"]}}}}}}"#);
+        assert!(has_stale_control_token(&entry(legacy), &cur), "old public token is stale");
+        assert!(!has_stale_control_token(&entry(&cur), &cur), "current token is fine");
+        assert!(!has_stale_control_token(&entry(&cur.to_uppercase()), &cur), "case-insensitive");
+        // No ArtCraft entries: never touched, even if some other 64-hex value is present.
+        let foreign = format!(r#"{{"mcpServers":{{"other":{{"env":{{"KEY":"{legacy}"}}}}}}}}"#);
+        assert!(!has_stale_control_token(&foreign, &cur));
+        // ArtCraft entries without any token (e.g. Codex TOML args) are not stale.
+        assert!(!has_stale_control_token("[mcp_servers.artcraft-wordcraft]
+args = [\"mcp\"]", &cur));
+        // Longer hex runs (e.g. hashes) are not mistaken for tokens.
+        assert!(!has_stale_control_token(&format!("artcraft- {}", "a".repeat(80)), &cur));
     }
 
     #[test]
