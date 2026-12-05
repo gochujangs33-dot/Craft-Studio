@@ -30,7 +30,7 @@ pub(super) fn find_photocraft_cli(saves_dir: &Path) -> Option<PathBuf> {
 #[cfg(windows)]
 pub(super) fn get_photocraft_window_active_filename() -> Option<String> {
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, IsWindowVisible};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible};
 
     struct WindowFinder {
         found: Option<String>,
@@ -39,6 +39,13 @@ pub(super) fn get_photocraft_window_active_filename() -> Option<String> {
     unsafe extern "system" fn enum_proc(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let finder = &mut *(lparam as *mut WindowFinder);
         if IsWindowVisible(hwnd) == 0 {
+            return 1;
+        }
+        // Only real PhotoCraft windows: a browser tab or document titled "PhotoCraft ..." must
+        // not be mistaken for the editor.
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if !crate::apps::process_matches_app(pid, "PhotoCraft") {
             return 1;
         }
         let mut buf = [0u16; 512];

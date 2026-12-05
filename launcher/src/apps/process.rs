@@ -91,6 +91,29 @@ pub fn get_app_control_port(id: &str) -> Option<u16> {
     }
 }
 
+/// Control port for a new instance of `id`.
+///
+/// The first instance gets the app's fixed port (the one MCP bridges and the companion talk
+/// to). If that port is already taken, typically by another window of the same app, the new
+/// instance gets a free OS-assigned port instead: with the same port it would fail to bind
+/// ("os error 10048") and run without any control channel.
+pub fn instance_control_port(id: &str) -> Option<u16> {
+    let fixed = get_app_control_port(id)?;
+    if port_is_free(fixed) {
+        return Some(fixed);
+    }
+    let alt = std::net::TcpListener::bind(("127.0.0.1", 0))
+        .and_then(|l| l.local_addr())
+        .map(|a| a.port())
+        .ok()?;
+    log(&format!("{id}: control port {fixed} is in use, giving this instance port {alt}"));
+    Some(alt)
+}
+
+fn port_is_free(port: u16) -> bool {
+    std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+}
+
 #[derive(Default)]
 pub struct Runner {
     children: HashMap<String, Vec<Child>>,
@@ -115,7 +138,8 @@ impl Runner {
             let mut cmd = Command::new("open");
             cmd.arg("-n").arg(exe);
             let mut subargs = Vec::new();
-            if let Some(port) = get_app_control_port(id) {
+            let control_port = instance_control_port(id);
+            if let Some(port) = control_port {
                 subargs.push("--control".to_string());
                 subargs.push(port.to_string());
             }
@@ -130,7 +154,7 @@ impl Runner {
             }
             cmd.env("ARTCRAFT_PROJECTS_DIR", save_dir);
             cmd.env("ARTCRAFT_SAVES_DIR", save_dir);
-            if let Some(port) = get_app_control_port(id) {
+            if let Some(port) = control_port {
                 let port_str = port.to_string();
                 let upper = id.to_uppercase();
                 cmd.env(format!("{upper}_CONTROL_PORT"), &port_str);
@@ -171,7 +195,7 @@ impl Runner {
         cmd.env("ARTCRAFT_SAVES_DIR", save_dir);
 
         // Control port, token, and environment variables for all Craft apps (including hop)
-        if let Some(port) = get_app_control_port(id) {
+        if let Some(port) = instance_control_port(id) {
             // Pass `--control <port>` argument so the app starts its live RPC control server
             cmd.arg("--control");
             cmd.arg(port.to_string());
@@ -243,6 +267,26 @@ impl Runner {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn busy_fixed_port_falls_back_to_a_free_one() {
+        // Free fixed port -> the fixed port itself.
+        let fixed = get_app_control_port("materialcraft").unwrap();
+        let guard = std::net::TcpListener::bind(("127.0.0.1", fixed));
+        if guard.is_err() {
+            return; // something else on this machine already holds it; nothing to assert
+        }
+        drop(guard);
+        assert_eq!(instance_control_port("materialcraft"), Some(fixed));
+
+        // Occupied fixed port (another window of the app) -> a different, bindable port.
+        let _held = std::net::TcpListener::bind(("127.0.0.1", fixed)).unwrap();
+        let alt = instance_control_port("materialcraft").unwrap();
+        assert_ne!(alt, fixed);
+        assert!(port_is_free(alt));
+
+        assert_eq!(instance_control_port("not-a-craft-app"), None);
+    }
 
     fn temp_token_path(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("artcraft_token_test_{tag}_{}", std::process::id()));

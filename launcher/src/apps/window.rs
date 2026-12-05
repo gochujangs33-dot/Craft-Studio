@@ -151,8 +151,63 @@ pub fn open_file_in_running_app(app_id: &str, file_path: &Path, _pids: &[u32], _
     false
 }
 
+/// True when an executable file stem belongs to the Craft app named `app_name`
+/// (e.g. "PhotoCraft" matches `photocraft`, `PhotoCraft-desktop`; "HopCraft" matches `HOP`,
+/// `hop-desktop`; "Craft Anything" matches `craft-anything`). CLI / helper binaries never match.
+pub fn exe_stem_matches_app(stem: &str, app_name: &str) -> bool {
+    let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let stem = norm(stem);
+    let name = norm(app_name);
+    if name.is_empty() {
+        return false;
+    }
+    let is = |base: &str| !base.is_empty() && (stem == base || stem == format!("{base}desktop"));
+    if is(&name) {
+        return true;
+    }
+    // Apps whose binary is not named after the app. Kept explicit: dropping "Craft" in general
+    // would let generic binaries such as `photo.exe` or `film.exe` pass for Craft apps.
+    const BINARY_ALIASES: &[(&str, &str)] = &[("hopcraft", "hop")];
+    BINARY_ALIASES.iter().any(|(app, bin)| name == *app && is(bin))
+}
+
+/// File stem of the executable running as `pid`, if it can be queried.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub fn process_exe_stem(pid: u32) -> Option<String> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut len) != 0;
+        CloseHandle(h);
+        if !ok {
+            return None;
+        }
+        let path = PathBuf::from(String::from_utf16_lossy(&buf[..len as usize]));
+        path.file_stem().map(|s| s.to_string_lossy().into_owned())
+    }
+}
+
+#[cfg(not(windows))]
+pub fn process_exe_stem(_pid: u32) -> Option<String> {
+    None
+}
+
+/// True when process `pid` runs the executable of the Craft app named `app_name`.
+pub fn process_matches_app(pid: u32, app_name: &str) -> bool {
+    process_exe_stem(pid).is_some_and(|stem| exe_stem_matches_app(&stem, app_name))
+}
+
 /// Returns (HWND as isize, [left, top, right, bottom]) client area rect in screen coordinates.
-/// Matches by child process PID or top-level window title/executable heuristics.
+/// Matches windows of processes the launcher started (`pids`) or of the app's own executable.
 #[cfg(windows)]
 #[allow(unsafe_code)]
 pub fn get_app_window_info(pids: &[u32], app_name: &str) -> Option<(isize, [f32; 4])> {
@@ -166,6 +221,7 @@ pub fn get_app_window_info(pids: &[u32], app_name: &str) -> Option<(isize, [f32;
     struct Ctx {
         pids: Vec<u32>,
         name: String,
+        by_process: HashMap<u32, bool>,
         best_area: i64,
         found_hwnd: HWND,
         rect: Option<[f32; 4]>,
@@ -188,90 +244,26 @@ pub fn get_app_window_info(pids: &[u32], app_name: &str) -> Option<(isize, [f32;
             return 1;
         }
 
+        // A window belongs to the app if its process is one we launched, or if the process
+        // executable is the app's own binary (e.g. started outside the launcher). Window titles
+        // are not used: words like "photo" or "word" also appear in browser tabs and documents,
+        // which made the assistant dock onto (and resize) unrelated windows.
+        let matched = ctx.pids.contains(&pid)
+            || *ctx.by_process.entry(pid).or_insert_with(|| process_matches_app(pid, &ctx.name));
+        if !matched {
+            return 1;
+        }
+
+        // Skip assistant/toolbar overlays the app itself may own.
         let mut buf = [0u16; 512];
         let len = GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32);
-        let title = if len > 0 {
-            String::from_utf16_lossy(&buf[..len as usize])
-        } else {
-            String::new()
-        };
-
-        let lower_title = title.to_lowercase();
-        // Ignore AI companion viewports or ArtCraft Studio launcher
+        let lower_title = if len > 0 { String::from_utf16_lossy(&buf[..len as usize]).to_lowercase() } else { String::new() };
         if lower_title.ends_with(" ai")
             || lower_title.ends_with(" assistant")
             || lower_title.ends_with(" toolbar")
             || lower_title.contains("ai 도우미")
-            || lower_title.contains("artcraft studio")
         {
             return 1;
-        }
-
-        let mut matched = !ctx.pids.is_empty() && ctx.pids.contains(&pid);
-
-        if !matched && !ctx.name.is_empty() {
-            let lower_name = ctx.name.to_lowercase();
-            if !title.is_empty() && lower_title.contains(&lower_name) {
-                matched = true;
-            } else {
-                // Secondary heuristic for apps opened with file name as title
-                match lower_name.as_str() {
-                    "deckcraft" => {
-                        if lower_title.contains("deck")
-                            || lower_title.contains(".pptx")
-                            || lower_title.contains(".deckcraft")
-                            || lower_title.contains("슬라이드")
-                            || lower_title.contains("presentation")
-                        {
-                            matched = true;
-                        }
-                    }
-                    "photocraft" => {
-                        if lower_title.contains("photo")
-                            || lower_title.contains(".psd")
-                            || lower_title.contains(".png")
-                            || lower_title.contains(".jpg")
-                            || lower_title.contains("layer 0")
-                        {
-                            matched = true;
-                        }
-                    }
-                    "wordcraft" => {
-                        if lower_title.contains("word")
-                            || lower_title.contains(".docx")
-                            || lower_title.contains("문서")
-                        {
-                            matched = true;
-                        }
-                    }
-                    "gridcraft" => {
-                        if lower_title.contains("grid")
-                            || lower_title.contains(".xlsx")
-                            || lower_title.contains("sheet")
-                        {
-                            matched = true;
-                        }
-                    }
-                    "solidcraft" => {
-                        if lower_title.contains("solid")
-                            || lower_title.contains(".solidcraft")
-                            || lower_title.contains(".step")
-                            || lower_title.contains(".stp")
-                        {
-                            matched = true;
-                        }
-                    }
-                    "cadcraft" => {
-                        if lower_title.contains("cad")
-                            || lower_title.contains(".dwg")
-                            || lower_title.contains(".dxf")
-                        {
-                            matched = true;
-                        }
-                    }
-                    _ => {}
-                }
-            }
         }
 
         if matched {
@@ -302,6 +294,7 @@ pub fn get_app_window_info(pids: &[u32], app_name: &str) -> Option<(isize, [f32;
     let mut ctx = Ctx {
         pids: pids.to_vec(),
         name: app_name.to_string(),
+        by_process: HashMap::new(),
         best_area: 0,
         found_hwnd: std::ptr::null_mut(),
         rect: None,
@@ -1200,4 +1193,38 @@ pub fn capture_app_viewport(target_hwnd_val: isize) -> Option<image::RgbaImage> 
 #[cfg(not(windows))]
 pub fn capture_app_viewport(_target_hwnd_val: isize) -> Option<image::RgbaImage> {
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exe_stem_matching() {
+        assert!(exe_stem_matches_app("photocraft", "PhotoCraft"));
+        assert!(exe_stem_matches_app("PhotoCraft-desktop", "PhotoCraft"));
+        assert!(exe_stem_matches_app("HOP", "HopCraft"));
+        assert!(exe_stem_matches_app("hop-desktop", "HopCraft"));
+        assert!(exe_stem_matches_app("craft-anything", "Craft Anything"));
+        // Helpers, other apps and look-alike names never match.
+        assert!(!exe_stem_matches_app("photocraft-cli", "PhotoCraft"));
+        assert!(!exe_stem_matches_app("chrome", "PhotoCraft"));
+        assert!(!exe_stem_matches_app("WINWORD", "WordCraft"));
+        assert!(!exe_stem_matches_app("photo", "PhotoCraft"), "generic binaries must not pass for Craft apps");
+        assert!(!exe_stem_matches_app("film", "FilmCraft"));
+        assert!(!exe_stem_matches_app("notepad", "PhotoCraft"));
+        assert!(!exe_stem_matches_app("anything", ""));
+    }
+
+    /// Live check (Windows): prints which window each app resolves to. With a Notepad window
+    /// titled e.g. "photo_layer.png.txt" open and VectorCraft running, PhotoCraft must be None
+    /// and VectorCraft must be found:
+    /// `cargo test --release live_window_matching -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_window_matching() {
+        for name in ["PhotoCraft", "VectorCraft", "LightCraft", "WordCraft"] {
+            println!("{name}: {:?}", get_app_window_info(&[], name));
+        }
+    }
 }
