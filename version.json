@@ -2,7 +2,7 @@
     "suite": "ArtCraft Studio",
     "launcher_version": "1.0.11",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-12-01T04:20:00Z",
+    "updated_at": "2026-12-05T12:30:00Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -11,8 +11,8 @@
         },
         "vectorcraft": {
             "name": "VectorCraft",
-            "version": "0.25.1",
-            "asset": "vectorcraft-0.25.1-windows-x64-portable.zip"
+            "version": "0.25.2",
+            "asset": "vectorcraft-0.25.2-windows-x64-portable.zip"
         },
         "filmcraft": {
             "name": "FilmCraft",
@@ -26,8 +26,8 @@
         },
         "pdfcraft": {
             "name": "PdfCraft",
-            "version": "0.23.0",
-            "asset": "pdfcraft-0.23.0-windows-x64-portable.zip"
+            "version": "0.23.2",
+            "asset": "pdfcraft-0.23.2-windows-x64-portable.zip"
         },
         "effectcraft": {
             "name": "EffectCraft",
@@ -56,8 +56,8 @@
         },
         "wordcraft": {
             "name": "WordCraft",
-            "version": "0.19.1",
-            "asset": "wordcraft-0.19.1-windows-x64-portable.zip"
+            "version": "0.20.1",
+            "asset": "wordcraft-0.20.1-windows-x64-portable.zip"
         },
         "soundcraft": {
             "name": "SoundCraft",
@@ -86,12 +86,12 @@
         },
         "solidcraft": {
             "name": "SolidCraft",
-            "version": "0.53.0",
-            "asset": "solidcraft-0.53.0-windows-x64-portable.zip"
+            "version": "0.55.0",
+            "asset": "solidcraft-0.55.0-windows-x64-portable.zip"
         },
         "hop": {
             "name": "HopCraft",
-            "version": "0.5.5",
+            "version": "0.5.6",
             "asset": "HOP-windows-x64.exe"
         },
         "cutcraft": {
