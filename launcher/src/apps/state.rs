@@ -51,6 +51,10 @@ impl Default for State {
 }
 
 pub fn data_dir() -> PathBuf {
+    // Tests must never touch the real profile (control token, state.json, launcher log).
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("ArtCraftStudio-test-{}", std::process::id()));
+    }
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA")

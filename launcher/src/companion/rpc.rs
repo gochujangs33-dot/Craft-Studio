@@ -3,109 +3,135 @@
 #[allow(unused_imports)]
 use super::*;
 
-// AI Execution & Image/Document Processing Engine
-// ---------------------------------------------------------------------------
+/// One authenticated connection to a running Craft app's control server.
+pub(crate) struct RpcSession {
+    stream: std::net::TcpStream,
+    reader: std::io::BufReader<std::net::TcpStream>,
+    next_id: u64,
+}
 
+impl RpcSession {
+    /// Connects to `app_id`'s fixed control port and authenticates with the install's token.
+    /// Apps without auth answer "unknown method", which is fine.
+    pub(crate) fn connect(app_id: &str) -> Option<Self> {
+        use std::net::{SocketAddr, TcpStream};
+        use std::time::Duration;
+        let port = crate::apps::get_app_control_port(app_id)?;
+        let addr = SocketAddr::from(([127, 0, 0, 1], port));
+        let stream = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
+        let _ = stream.set_read_timeout(Some(Duration::from_millis(4000)));
+        let _ = stream.set_write_timeout(Some(Duration::from_millis(2000)));
+        let reader = std::io::BufReader::new(stream.try_clone().ok()?);
+        let mut s = Self { stream, reader, next_id: 1 };
+        let _ = s.call("auth", serde_json::json!({ "token": crate::apps::control_token() }));
+        Some(s)
+    }
+
+    /// Sends one request; `Ok(result)` when the app answers `"ok": true`, else its error text.
+    pub(crate) fn call(&mut self, method: &str, params: serde_json::Value) -> Result<serde_json::Value, String> {
+        use std::io::{BufRead, Write};
+        let id = self.next_id;
+        self.next_id += 1;
+        let req = serde_json::json!({ "id": id, "method": method, "params": params });
+        self.stream.write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
+        let mut line = String::new();
+        self.reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        let resp: serde_json::Value = serde_json::from_str(line.trim()).map_err(|e| e.to_string())?;
+        if resp.get("ok").and_then(|v| v.as_bool()) == Some(true) {
+            Ok(resp.get("result").cloned().unwrap_or(serde_json::Value::Null))
+        } else {
+            Err(resp.get("error").and_then(|e| e.as_str()).unwrap_or("request failed").to_string())
+        }
+    }
+
+    /// Runs an engine command (`engine.execute`).
+    pub(crate) fn exec(&mut self, command: &str, params: serde_json::Value) -> Result<serde_json::Value, String> {
+        let mut p = serde_json::json!({ "command": command });
+        if !params.is_null() {
+            p["params"] = params;
+        }
+        self.call("engine.execute", p)
+    }
+}
+
+/// Comparable form of a document path: forward slashes, case-folded on Windows.
+pub(crate) fn normalize_doc_path(p: &str) -> String {
+    let s = p.replace('\\', "/");
+    if cfg!(windows) { s.to_lowercase() } else { s }
+}
+
+/// One open PhotoCraft tab: its document path and whether it has undo history (user edits).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct TabInfo {
+    pub path: String,
+    pub has_history: bool,
+}
+
+/// Which tabs to close after `target` was re-opened as the last tab (`tabs` includes it):
+/// older tabs showing the same file, never the new one, and never a tab with undo history,
+/// since closing it would throw away the user's unsaved edits. Highest index first, so
+/// closing one does not shift the indices still to be closed.
+pub(crate) fn stale_tabs_to_close(tabs: &[TabInfo], target: &str) -> Vec<usize> {
+    let want = normalize_doc_path(target);
+    let newest = tabs.len().saturating_sub(1);
+    let mut out: Vec<usize> = tabs
+        .iter()
+        .enumerate()
+        .filter(|(i, t)| *i != newest && !t.has_history && normalize_doc_path(&t.path) == want)
+        .map(|(i, _)| i)
+        .collect();
+    out.reverse();
+    out
+}
+
+/// Lists PhotoCraft's open tabs by activating each index in turn (the app has no list call).
+fn photocraft_tabs(rpc: &mut RpcSession) -> Vec<TabInfo> {
+    let mut tabs = Vec::new();
+    for i in 0..64 {
+        if rpc.exec("document.activate", serde_json::json!({ "document": i })).is_err() {
+            break;
+        }
+        let Ok(doc) = rpc.exec("document.inspect", serde_json::Value::Null) else { break };
+        tabs.push(TabInfo {
+            path: doc.get("path").and_then(|v| v.as_str()).unwrap_or_default().to_string(),
+            has_history: doc.get("canUndo").and_then(|v| v.as_bool()).unwrap_or(false),
+        });
+    }
+    tabs
+}
+
+/// Shows the on-disk version of `file_path` in the running PhotoCraft.
+///
+/// The file is opened first (as a new tab); only if that succeeds are older tabs of the same
+/// file closed, and tabs with unsaved edits are left alone. The previous code closed whatever
+/// document was active before opening, so a failed open, or an unrelated active image, lost
+/// the user's document. The absolute path is sent as is (PhotoCraft accepts it).
 pub fn photocraft_live_reload_document(file_path: &Path) -> bool {
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::{SocketAddr, TcpStream};
-    use std::time::Duration;
-
-    // Only PhotoCraft's own port: 49154 / 49156 belong to FilmCraft / PdfCraft, and sending
-    // them `file.close` would close the user's open document in the wrong app.
-    let Some(port) = crate::apps::get_app_control_port("photocraft") else {
+    let Some(mut rpc) = RpcSession::connect("photocraft") else {
         return false;
     };
-    let token = crate::apps::control_token();
-
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let Ok(mut stream) = TcpStream::connect_timeout(&addr, Duration::from_millis(250)) else {
-        return false;
-    };
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(1000)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(1000)));
-
-    let Ok(stream_clone) = stream.try_clone() else {
-        return false;
-    };
-    let mut reader = BufReader::new(stream_clone);
-
-    // 1. Authenticate with PhotoCraft control server
-    let auth_msg = format!("{{\"id\":1,\"method\":\"auth\",\"params\":{{\"token\":\"{token}\"}}}}\n");
-    if stream.write_all(auth_msg.as_bytes()).is_err() {
-        return false;
-    }
-    let mut line = String::new();
-    if reader.read_line(&mut line).is_err() || !line.contains("\"ok\":true") {
+    let target = file_path.to_string_lossy().replace('\\', "/");
+    if rpc.call("app.open", serde_json::json!({ "path": target })).is_err() {
         return false;
     }
 
-    // 2. Close current document tab so it can be re-opened cleanly
-    let close_msg = "{\"id\":2,\"method\":\"engine.execute\",\"params\":{\"command\":\"file.close\"}}\n";
-    let _ = stream.write_all(close_msg.as_bytes());
-    line.clear();
-    let _ = reader.read_line(&mut line);
-
-    std::thread::sleep(Duration::from_millis(50));
-
-    // 3. Format path relative to root
-    let full_str = file_path.to_string_lossy().replace('\\', "/");
-    let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".to_string());
-    let prefix1 = format!("{sys_drive}/");
-    let prefix2 = format!("{}/", sys_drive.to_lowercase());
-    let rel_path = full_str
-        .strip_prefix(&prefix1)
-        .or_else(|| full_str.strip_prefix(&prefix2))
-        .or_else(|| full_str.strip_prefix("C:/"))
-        .or_else(|| full_str.strip_prefix("c:/"))
-        .unwrap_or(&full_str);
-
-    // 4. Open updated document on canvas
-    let open_msg = format!(
-        "{}\n",
-        serde_json::json!({"id": 3, "method": "app.open", "params": {"path": rel_path}})
-    );
-    if stream.write_all(open_msg.as_bytes()).is_err() {
-        return false;
+    let tabs = photocraft_tabs(&mut rpc);
+    let closing = stale_tabs_to_close(&tabs, &target);
+    for &i in &closing {
+        if rpc.exec("document.activate", serde_json::json!({ "document": i })).is_ok() {
+            let _ = rpc.exec("file.close", serde_json::Value::Null);
+        }
     }
-    line.clear();
-    if reader.read_line(&mut line).is_ok() && line.contains("\"ok\":true") {
-        return true;
-    }
-
-    false
+    // Leave the freshly opened tab (the last one) in front.
+    let last = tabs.len().saturating_sub(1 + closing.len());
+    let _ = rpc.exec("document.activate", serde_json::json!({ "document": last }));
+    true
 }
 
 /// Sends one JSON-RPC request to a running Craft app's control port (no new process / window).
 /// Returns the `result` value on success.
 pub fn app_rpc_call(app_id: &str, method: &str, params: &serde_json::Value) -> Option<serde_json::Value> {
-    use std::io::{BufRead, BufReader, Write};
-    use std::net::{SocketAddr, TcpStream};
-    use std::time::Duration;
-
-    let port = crate::apps::get_app_control_port(app_id)?;
-    let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    let mut stream = TcpStream::connect_timeout(&addr, Duration::from_millis(300)).ok()?;
-    let _ = stream.set_read_timeout(Some(Duration::from_millis(4000)));
-    let _ = stream.set_write_timeout(Some(Duration::from_millis(2000)));
-    let mut reader = BufReader::new(stream.try_clone().ok()?);
-    let mut line = String::new();
-
-    // Some apps require auth, others reply "unknown method" which is harmless
-    let auth = serde_json::json!({"id": 1, "method": "auth", "params": {"token": crate::apps::control_token()}});
-    stream.write_all(format!("{auth}\n").as_bytes()).ok()?;
-    reader.read_line(&mut line).ok()?;
-
-    let req = serde_json::json!({"id": 2, "method": method, "params": params});
-    stream.write_all(format!("{req}\n").as_bytes()).ok()?;
-    line.clear();
-    reader.read_line(&mut line).ok()?;
-    let resp: serde_json::Value = serde_json::from_str(line.trim()).ok()?;
-    if resp.get("ok").and_then(|v| v.as_bool()) == Some(true) {
-        Some(resp.get("result").cloned().unwrap_or(serde_json::Value::Null))
-    } else {
-        None
-    }
+    RpcSession::connect(app_id)?.call(method, params.clone()).ok()
 }
 
 /// Opens a file inside the already running app instance via its control RPC.
@@ -259,4 +285,100 @@ pub(super) fn find_solidcraft_cli(saves_dir: &Path) -> Option<PathBuf> {
     candidates.push(PathBuf::from("dist/apps/solidcraft/solidcraft-cli.exe"));
     candidates.push(PathBuf::from("apps/solidcraft/solidcraft-cli.exe"));
     candidates.into_iter().find(|p| p.is_file())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tab(path: &str, has_history: bool) -> TabInfo {
+        TabInfo { path: path.to_string(), has_history }
+    }
+
+    #[test]
+    fn closes_only_clean_older_tabs_of_the_same_file() {
+        let tabs = [
+            tab("C:/w/a.png", false),     // 0: stale copy of target -> close
+            tab("C:/w/b.png", false),     // 1: unrelated -> keep
+            tab("C:\\W\\A.PNG", true),    // 2: same file but edited -> keep (unsaved work)
+            tab("c:/w/a.png", false),     // 3: same file, other spelling -> close
+            tab("C:/w/a.png", false),     // 4: the tab just opened -> keep
+        ];
+        let expected = if cfg!(windows) { vec![3, 0] } else { vec![0] };
+        assert_eq!(stale_tabs_to_close(&tabs, "C:/w/a.png"), expected);
+    }
+
+    #[test]
+    fn nothing_to_close_when_target_was_not_open() {
+        let tabs = [tab("C:/w/b.png", false), tab("C:/w/a.png", false)];
+        assert!(stale_tabs_to_close(&tabs, "C:/w/a.png").is_empty());
+        assert!(stale_tabs_to_close(&[], "C:/w/a.png").is_empty());
+    }
+
+    /// Live check against a real PhotoCraft (Windows): starts it on its control port with a
+    /// throwaway token, then verifies reload semantics. Not run by default.
+    /// `cargo test --release live_photocraft_reload -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn live_photocraft_reload() {
+        use std::process::Command;
+        let tmp = std::env::temp_dir().join(format!("artcraft_pc_live_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let token = crate::apps::control_token().to_string();
+
+        let exe = std::path::Path::new("../dist/apps/photocraft/photocraft.exe");
+        let root = format!("{}/", std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()));
+        let mut child = Command::new(exe)
+            .args(["--control", "49152"])
+            .env("PHOTOCRAFT_CONTROL_TOKEN", &token)
+            .env("ARTCRAFT_CONTROL_TOKEN", &token)
+            .env("PHOTOCRAFT_AUTOMATION_READ_ROOT", &root)
+            .env("ARTCRAFT_AUTOMATION_READ_ROOT", &root)
+            .env("PHOTOCRAFT_AUTOMATION_WRITE_ROOT", &root)
+            .env("ARTCRAFT_AUTOMATION_WRITE_ROOT", &root)
+            .spawn()
+            .expect("start photocraft");
+        let mut rpc = None;
+        for _ in 0..80 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if let Some(r) = RpcSession::connect("photocraft") {
+                rpc = Some(r);
+                break;
+            }
+        }
+        let mut rpc = rpc.expect("photocraft control port");
+
+        let a = tmp.join("a.png");
+        let b = tmp.join("b.png");
+        image::RgbaImage::new(64, 64).save(&a).unwrap();
+        image::RgbaImage::new(64, 64).save(&b).unwrap();
+        let s = |p: &std::path::Path| p.to_string_lossy().replace('\\', "/");
+        rpc.call("app.open", serde_json::json!({ "path": s(&a) })).unwrap();
+        rpc.call("app.open", serde_json::json!({ "path": s(&b) })).unwrap();
+
+        // 1. The companion rewrites a.png on disk; reload must show the new content and drop the
+        //    stale a.png tab while keeping b.png.
+        image::RgbaImage::new(32, 16).save(&a).unwrap();
+        assert!(photocraft_live_reload_document(&a));
+        let tabs = photocraft_tabs(&mut rpc);
+        println!("after reload: {tabs:?}");
+        if tabs.iter().any(|t| t.path.is_empty()) {
+            let doc = rpc.exec("document.inspect", serde_json::Value::Null).unwrap();
+            println!("inspect sample: path={:?} name={:?}", doc.get("path"), doc.get("name"));
+        }
+        assert_eq!(tabs.len(), 2);
+        assert_eq!(normalize_doc_path(&tabs[0].path), normalize_doc_path(&s(&b)));
+        assert_eq!(normalize_doc_path(&tabs[1].path), normalize_doc_path(&s(&a)));
+        rpc.exec("document.activate", serde_json::json!({ "document": 1 })).unwrap();
+        let doc = rpc.exec("document.inspect", serde_json::Value::Null).unwrap();
+        assert_eq!((doc["width"].as_u64(), doc["height"].as_u64()), (Some(32), Some(16)), "new pixels shown");
+
+        // 2. A failed open closes nothing.
+        assert!(!photocraft_live_reload_document(&tmp.join("missing.png")));
+        assert_eq!(photocraft_tabs(&mut rpc).len(), 2, "no tab closed on failure");
+
+        let _ = child.kill();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }
