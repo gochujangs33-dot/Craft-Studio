@@ -1,13 +1,10 @@
 import os
 import sys
 import json
-import ssl
 import shutil
 import zipfile
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-
-ctx = ssl._create_unverified_context()
 
 ROOT_DIR = r"c:\Users\0op64\.gemini\antigravity\scratch\ArtCraft"
 DIST_APPS = os.path.join(ROOT_DIR, "dist", "apps")
@@ -18,20 +15,21 @@ os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(DIST_APPS, exist_ok=True)
 os.makedirs(LOCAL_APPS, exist_ok=True)
 
-# 17 Craft Apps with latest releases (Updated 2026-12-01 upstream)
+# 17 Craft Apps with latest releases (Updated 2026-12-05 upstream).
+# TLS certificates are verified (urllib default); downloaded binaries end up being executed.
 APPS_TO_UPDATE = [
     ("photocraft", "storytold/photocraft", "0.23.1", "photocraft-0.23.1-windows-x64-portable.zip"),
-    ("vectorcraft", "storytold/vectorcraft", "0.25.1", "vectorcraft-0.25.1-windows-x64-portable.zip"),
+    ("vectorcraft", "storytold/vectorcraft", "0.25.2", "vectorcraft-0.25.2-windows-x64-portable.zip"),
     ("filmcraft", "storytold/filmcraft", "0.21.0", "filmcraft-0.21.0-windows-x64-portable.zip"),
     ("lightcraft", "storytold/lightcraft", "0.22.0", "lightcraft-0.22.0-windows-x64-portable.zip"),
-    ("pdfcraft", "storytold/pdfcraft", "0.23.0", "pdfcraft-0.23.0-windows-x64-portable.zip"),
+    ("pdfcraft", "storytold/pdfcraft", "0.23.2", "pdfcraft-0.23.2-windows-x64-portable.zip"),
     ("effectcraft", "storytold/effectcraft", "0.26.0", "effectcraft-0.26.0-windows-x64-portable.zip"),
     ("designcraft", "storytold/designcraft", "0.22.0", "designcraft-0.22.0-windows-x64-portable.zip"),
-    ("wordcraft", "storytold/wordcraft", "0.19.1", "wordcraft-0.19.1-windows-x64-portable.zip"),
+    ("wordcraft", "storytold/wordcraft", "0.20.1", "wordcraft-0.20.1-windows-x64-portable.zip"),
     ("deckcraft", "storytold/deckcraft", "0.20.0", "deckcraft-0.20.0-windows-x64-portable.zip"),
     ("gridcraft", "storytold/gridcraft", "0.20.0", "gridcraft-0.20.0-windows-x64-portable.zip"),
     ("cadcraft", "storytold/cadcraft", "0.21.0", "cadcraft-0.21.0-windows-x64-portable.zip"),
-    ("solidcraft", "tangency-labs/solidcraft", "0.53.0", "solidcraft-0.53.0-windows-x64-portable.zip"),
+    ("solidcraft", "tangency-labs/solidcraft", "0.55.0", "solidcraft-0.55.0-windows-x64-portable.zip"),
     ("soundcraft", "storytold/soundcraft", "0.21.0", "soundcraft-0.21.0-windows-x64-portable.zip"),
     ("figcraft", "storytold/figcraft", "0.19.0", "figcraft-0.19.0-windows-x64-portable.zip"),
     ("texturecraft", "storytold/texturecraft", "0.6.1", "texturecraft-0.6.1-windows-x64-portable.zip"),
@@ -49,14 +47,14 @@ def download_and_extract(item):
         print(f"[{app_id}] Downloading {asset_name} from {download_url}...")
         try:
             req = urllib.request.Request(download_url, headers={"User-Agent": "ArtCraftStudio-Updater"})
-            with urllib.request.urlopen(req, context=ctx, timeout=180) as resp, open(zip_path, "wb") as out_f:
+            with urllib.request.urlopen(req, timeout=180) as resp, open(zip_path, "wb") as out_f:
                 shutil.copyfileobj(resp, out_f)
             print(f"[{app_id}] Download completed: {os.path.getsize(zip_path)} bytes")
         except Exception as e:
             alt_url = f"https://github.com/{repo}/releases/download/{tag}/{asset_name}"
             print(f"[{app_id}] Retrying with alt URL: {alt_url} ({e})")
             req = urllib.request.Request(alt_url, headers={"User-Agent": "ArtCraftStudio-Updater"})
-            with urllib.request.urlopen(req, context=ctx, timeout=180) as resp, open(zip_path, "wb") as out_f:
+            with urllib.request.urlopen(req, timeout=180) as resp, open(zip_path, "wb") as out_f:
                 shutil.copyfileobj(resp, out_f)
             print(f"[{app_id}] Download completed: {os.path.getsize(zip_path)} bytes")
     else:
