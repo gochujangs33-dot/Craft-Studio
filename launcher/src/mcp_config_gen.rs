@@ -28,15 +28,15 @@ pub fn get_bridge_args(id: &str, port: u16, token: &str, saves_dir: Option<&Path
     let host_port = format!("127.0.0.1:{port}");
     let port_str = port.to_string();
     let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<String>>();
-    // Headless server limited to the app's SavedFiles folder (no access at all without one).
+    // Headless server limited to the app's SavedFiles folder. Without one there is nothing safe
+    // to confine it to, so no server (empty args) rather than an unconfined one.
     let confined = |extra: &[&str]| {
+        let Some(saves) = saves_dir else { return Vec::new() };
+        let saves = saves.to_string_lossy().to_string();
         let mut args = s(&["mcp"]);
         args.extend(s(extra));
-        if let Some(saves) = saves_dir {
-            let saves = saves.to_string_lossy().to_string();
-            args.extend(["--automation-read-root".to_string(), saves.clone()]);
-            args.extend(["--automation-write-root".to_string(), saves]);
-        }
+        args.extend(["--automation-read-root".to_string(), saves.clone()]);
+        args.extend(["--automation-write-root".to_string(), saves]);
         args
     };
 
@@ -48,8 +48,11 @@ pub fn get_bridge_args(id: &str, port: u16, token: &str, saves_dir: Option<&Path
         // FigCraft uses the open window when the launcher allows it, else a confined session.
         "figcraft" => confined(&[]),
         "vectorcraft" => confined(&["--headless"]),
-        // No root flags in MCP mode: an in-process session without a window.
-        "gridcraft" | "craft-anything" => s(&["mcp"]),
+        // GridCraft's headless MCP takes no automation roots, so it only bridges to the app,
+        // which the launcher starts confined to SavedFiles. It fails to start while closed.
+        "gridcraft" => s(&["mcp", "--connect", &port_str]),
+        // Craft Anything's MCP can be neither bridged nor confined to a folder: not registered.
+        "craft-anything" => Vec::new(),
         "filmcraft" => {
             // filmcraft-cli [OPTIONS] mcp, e.g. --bridge 127.0.0.1:PORT mcp
             s(&["--bridge", &host_port, "mcp"])
@@ -209,6 +212,9 @@ pub fn generate_mcp_server_entries(
         // The roots must exist: some CLIs refuse a missing folder.
         let _ = std::fs::create_dir_all(&saves_dir);
         let args = get_bridge_args(id, port, token, Some(&saves_dir));
+        if args.is_empty() {
+            continue; // no MCP mode that stays inside SavedFiles
+        }
         let bridged = uses_app_bridge(&args) || id.eq_ignore_ascii_case("pdfcraft");
 
         let server_name = format!("{PREFIX}{id}");
@@ -544,12 +550,22 @@ mod tests {
             assert_eq!(get_bridge_args(id, 49000, &token, Some(saves)), confined(&[]), "{id}");
         }
         assert_eq!(get_bridge_args("vectorcraft", 49153, &token, Some(saves)), confined(&["--headless"]));
-        // These CLIs take neither roots nor bridge flags in MCP mode.
-        assert_eq!(get_bridge_args("gridcraft", 49161, &token, Some(saves)), vec!["mcp"]);
-        assert_eq!(get_bridge_args("craft-anything", 49167, &token, Some(saves)), vec!["mcp"]);
         // No args ever carry a token for a headless server.
-        for id in ["wordcraft", "gridcraft", "materialcraft", "texturecraft", "craft-anything"] {
+        for id in ["wordcraft", "materialcraft", "texturecraft", "vectorcraft"] {
             assert!(!get_bridge_args(id, 49000, &token, Some(saves)).iter().any(|a| a == &token), "{id}");
+        }
+    }
+
+    /// A server that cannot be confined to SavedFiles is never emitted unconfined.
+    #[test]
+    fn test_unconfinable_servers_fail_closed() {
+        let token = "ab".repeat(32);
+        let saves = Path::new(r"C:\dist\SavedFiles\App");
+        // GridCraft's headless MCP takes no roots: only the (confined) running app.
+        assert_eq!(get_bridge_args("gridcraft", 49161, &token, Some(saves)), vec!["mcp", "--connect", "49161"]);
+        assert!(get_bridge_args("craft-anything", 49167, &token, Some(saves)).is_empty());
+        for id in ["wordcraft", "designcraft", "deckcraft", "figcraft", "materialcraft", "texturecraft", "vectorcraft"] {
+            assert!(get_bridge_args(id, 49000, &token, None).is_empty(), "{id}");
         }
     }
 
