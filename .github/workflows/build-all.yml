@@ -98,6 +98,80 @@ jobs:
             release/ArtCraftStudio-macos.dmg
             release/ArtCraftStudio-macos-universal.zip
 
+  verify-macos:
+    name: Verify macOS tests & updater
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            launcher/target/
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Launcher unit tests (macOS)
+        run: |
+          cd launcher
+          cargo test
+
+      - name: Normalize script line endings
+        run: sed -i '' -e 's/\r$//' ./scripts/*.sh
+
+      - name: Updater end-to-end (sh, as the launcher runs it)
+        run: |
+          set -eu
+          DEST="$RUNNER_TEMP/apps/vectorcraft"
+          mkdir -p "$DEST/VectorCraftData"
+          printf '0.25.1' > "$DEST/.version"
+          echo keep > "$DEST/VectorCraftData/user-setting.txt"
+          sh ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2 | tee "$RUNNER_TEMP/update.log"
+          test "$(cat "$DEST/.version")" = "0.25.2"
+          APP=$(ls -d "$DEST"/*.app | head -n 1)
+          echo "installed bundle: $APP"
+          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
+          echo "bundle version: $VER"
+          test "$VER" = "0.25.2"
+          codesign --verify --deep "$APP"
+          test -f "$DEST/VectorCraftData/user-setting.txt"
+          grep -q '^PROGRESS:100:' "$RUNNER_TEMP/update.log"
+
+      - name: Updater runs under a strict POSIX shell (dash)
+        run: |
+          set -eu
+          if [ ! -x /bin/dash ]; then echo "no /bin/dash on this image; skipping"; exit 0; fi
+          DEST="$RUNNER_TEMP/apps-dash/vectorcraft"
+          mkdir -p "$DEST"
+          /bin/dash ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2
+          test "$(cat "$DEST/.version")" = "0.25.2"
+          ls -d "$DEST"/*.app
+
+      - name: Updater aborts untouched when the backup fails
+        run: |
+          set -u
+          DEST="$RUNNER_TEMP/apps-fail/vectorcraft"
+          mkdir -p "$DEST"
+          printf '0.25.1' > "$DEST/.version"
+          echo secret > "$DEST/unreadable.bin"
+          chmod 000 "$DEST/unreadable.bin"
+          set +e
+          sh ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2
+          CODE=$?
+          set -e
+          chmod 600 "$DEST/unreadable.bin"
+          echo "exit code: $CODE"
+          test "$CODE" = "5"
+          test "$(cat "$DEST/.version")" = "0.25.1"
+          test -z "$(ls -d "$DEST"/*.app 2>/dev/null)"
+
   publish-release:
     name: Publish GitHub Release
     needs: [build-windows, build-macos]

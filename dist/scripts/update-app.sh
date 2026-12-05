@@ -50,22 +50,23 @@ if [ -n "$APP_VER" ]; then
     REPO_PATH=$(echo "$REPO_URL" | sed 's|^https://github.com/||')
     
     M_ARCH=$(uname -m 2>/dev/null || echo "arm64")
-    CANDIDATES=(
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-universal.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-${M_ARCH}.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-${M_ARCH}.dmg"
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-arm64.dmg"
-        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-universal.dmg"
-        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-${M_ARCH}.dmg"
+    # POSIX sh only (the launcher runs this with `sh`, which is not always bash): no arrays.
+    # Probe with a 1-byte range request instead of starting a full multi-hundred-MB download.
+    for cand in \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-universal.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-${M_ARCH}.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-${M_ARCH}.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-arm64.dmg" \
+        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-universal.dmg" \
+        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-${M_ARCH}.dmg" \
         "https://github.com/${REPO_PATH}/releases/latest/download/HOP-macos-arm64.dmg"
-    )
-    for cand in "${CANDIDATES[@]}"; do
-        HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -L --max-time 6 "$cand" 2>/dev/null || true)
-        if [ "$HTTP_CODE" = "200" ]; then
+    do
+        HTTP_CODE=$(curl -s -r 0-0 -o /dev/null -w "%{http_code}" -L --max-time 8 "$cand" 2>/dev/null || true)
+        if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "206" ]; then
             DOWNLOAD_URL="$cand"
             echo "PROGRESS:15:매니페스트 기반 직접 다운로드 채널 연결: v${LATEST_TAG}"
             break
@@ -144,8 +145,13 @@ echo "PROGRESS:90:기존 앱 안전 백업 중..."
 BACKUP_DIR="/tmp/ArtCraft_Backup_${APP_ID}"
 rm -rf "$BACKUP_DIR" 2>/dev/null || true
 mkdir -p "$BACKUP_DIR"
-if [ -d "$DEST_DIR" ]; then
-    cp -R "$DEST_DIR"/* "$BACKUP_DIR"/ 2>/dev/null || true
+if [ -d "$DEST_DIR" ] && [ -n "$(ls -A "$DEST_DIR" 2>/dev/null)" ]; then
+    # Without a complete backup a failed replacement could not be rolled back: stop first.
+    if ! cp -R "$DEST_DIR"/. "$BACKUP_DIR"/; then
+        rm -rf "$BACKUP_DIR" 2>/dev/null || true
+        echo "백업에 실패해 업데이트를 중단했습니다. 설치된 파일은 그대로입니다." >&2
+        exit 5
+    fi
 fi
 
 echo "PROGRESS:95:최신 프로그램 동일 위치 안전 교체..."
@@ -160,7 +166,15 @@ fi
 mkdir -p "$DEST_DIR" 2>/dev/null || true
 # Clean old .app bundle to prevent directory nesting collision
 rm -rf "$DEST_DIR"/*.app 2>/dev/null || true
-cp -R "$SOURCE_DIR"/* "$DEST_DIR"/ 2>/dev/null || true
+if ! cp -R "$SOURCE_DIR"/. "$DEST_DIR"/; then
+    echo "PROGRESS:95:교체 오류 발생! 이전 버전으로 롤백 중..."
+    if cp -R "$BACKUP_DIR"/. "$DEST_DIR"/; then
+        echo "교체에 실패해 이전 버전으로 되돌렸습니다." >&2
+    else
+        echo "교체에 실패했고 롤백도 완료하지 못했습니다. 백업 위치: $BACKUP_DIR" >&2
+    fi
+    exit 4
+fi
 
 # Remove quarantine attributes and grant execute permissions
 xattr -cr "$DEST_DIR" 2>/dev/null || true

@@ -301,41 +301,69 @@ if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
     $sourceDir = $items[0].FullName
 }
 
-Write-Output "PROGRESS:88:실행 중인 프로세스 확인 및 안전 종료..."
-# Ensure target process is closed before replacing files
-# Only this app's processes: HOP's process names apply only when updating HOP itself.
-$procNames = @($AppId, "${AppId}-desktop")
-if ($AppId -eq "hop") { $procNames += @("hop-desktop", "HOP") }
-Get-Process -Name $procNames -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Start-Sleep -Milliseconds 300
+Write-Output "PROGRESS:88:교체 준비 중..."
+# Running copies of the app are never killed (that would discard unsaved work, including
+# instances started outside the launcher). A file locked by a running process is renamed
+# instead (Windows allows renaming an exe in use) and the new file takes its place: open
+# windows keep working and the new version starts next time.
+$stamp = Get-Date -Format "yyyyMMddHHmmss"
+# Leftovers from earlier updates whose process has since exited can go now.
+Get-ChildItem $DestDir -Recurse -File -Force -Filter "*.old-*" -ErrorAction SilentlyContinue |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+
+function Copy-InPlace([string]$From, [string]$To) {
+    $parent = Split-Path $To -Parent
+    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force $parent | Out-Null }
+    try {
+        Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
+    } catch {
+        if (-not (Test-Path -LiteralPath $To)) { throw }
+        Move-Item -LiteralPath $To -Destination "$To.old-$stamp" -Force -ErrorAction Stop
+        Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
+    }
+}
+
+function Copy-TreeInPlace([string]$FromDir, [string]$ToDir) {
+    $root = (Resolve-Path -LiteralPath $FromDir).Path.TrimEnd('')
+    Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+        Copy-InPlace $_.FullName (Join-Path $ToDir $_.FullName.Substring($root.Length + 1))
+    }
+}
 
 Write-Output "PROGRESS:92:기존 바이너리 임시 안전 백업 중..."
 $bakDir = Join-Path $env:TEMP "ArtCraft_Backup_$AppId"
 if (Test-Path $bakDir) { Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force $bakDir | Out-Null
-if (Test-Path $DestDir) {
-    Get-ChildItem $DestDir | ForEach-Object {
-        Copy-Item $_.FullName -Destination $bakDir -Recurse -Force -ErrorAction SilentlyContinue
+try {
+    if (Test-Path $DestDir) {
+        Get-ChildItem $DestDir -Force | ForEach-Object {
+            Copy-Item $_.FullName -Destination $bakDir -Recurse -Force -ErrorAction Stop
+        }
     }
+} catch {
+    # Without a complete backup a failed replacement could not be rolled back: stop before
+    # touching the installed files.
+    Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
+    [Console]::Error.WriteLine("백업에 실패해 업데이트를 중단했습니다. 설치된 파일은 그대로입니다: $_")
+    exit 5
 }
 
 Write-Output "PROGRESS:95:최신 프로그램 동일 위치 안전 교체 (In-place)..."
 try {
-    Get-ChildItem $sourceDir | ForEach-Object {
-        Copy-Item $_.FullName -Destination $DestDir -Recurse -Force
-    }
+    Copy-TreeInPlace $sourceDir $DestDir
     # Update version stamp
     Set-Content (Join-Path $DestDir ".version") $latestTag -NoNewline
     # Clean up backup on success
     Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
-    Write-Output "PROGRESS:95:교체 오류 발생! 이전 버전으로 안전 롤백 중..."
-    if (Test-Path $bakDir) {
-        Get-ChildItem $bakDir | ForEach-Object {
-            Copy-Item $_.FullName -Destination $DestDir -Recurse -Force
-        }
+    $replaceError = $_
+    Write-Output "PROGRESS:95:교체 오류 발생! 이전 버전으로 롤백 중..."
+    try {
+        Copy-TreeInPlace $bakDir $DestDir
+        [Console]::Error.WriteLine("교체에 실패해 이전 버전으로 되돌렸습니다: $replaceError")
+    } catch {
+        [Console]::Error.WriteLine("교체에 실패했고 롤백도 완료하지 못했습니다. 백업 위치: $bakDir ($replaceError / $_)")
     }
-    Write-Error "In-place replacement failed, successfully rolled back: $_"
     exit 4
 }
 
