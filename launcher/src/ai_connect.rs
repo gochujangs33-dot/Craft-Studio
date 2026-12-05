@@ -405,10 +405,14 @@ pub fn has_stale_control_token(content: &str, current: &str) -> bool {
     false
 }
 
-/// Re-writes the ArtCraft MCP entries of every AI client config that still carries a stale
-/// control token, so existing connections keep working after the token changes (e.g. the
+/// Re-writes the ArtCraft MCP entries of every per-user AI client config that still carries a
+/// stale control token, so existing connections keep working after the token changes (e.g. the
 /// upgrade away from the old hard-coded token). Configs without ArtCraft entries, or already
 /// using the current token, are left untouched. Returns how many files were refreshed.
+///
+/// Workspace `.mcp.json` files (current dir, exe dir and their parents) are deliberately
+/// skipped: they can live inside a repository and be committed, so the private token is only
+/// written there when the user runs the sync from Settings themself.
 pub fn refresh_stale_token_configs(entries: &[AppEntry]) -> usize {
     let token = crate::apps::control_token();
     let is_stale = |path: &Path| {
@@ -418,6 +422,9 @@ pub fn refresh_stale_token_configs(entries: &[AppEntry]) -> usize {
     let mut refreshed = 0usize;
 
     for client in Client::ALL {
+        if client == Client::Antigravity {
+            continue; // workspace .mcp.json, see above
+        }
         let Some(path) = client.config_path() else { continue };
         seen.push(path.clone());
         if is_stale(&path) {
@@ -428,11 +435,10 @@ pub fn refresh_stale_token_configs(entries: &[AppEntry]) -> usize {
         }
     }
 
-    // Extra locations the "sync all" button also writes (Cursor extension, MSIX Claude, workspace).
+    // Extra per-user locations the "sync all" button also writes (Cursor extension, MSIX Claude).
     let extra = crate::mcp_config_gen::get_cursor_mcp_paths()
         .into_iter()
-        .chain(crate::mcp_config_gen::get_claude_desktop_mcp_paths())
-        .chain(crate::mcp_config_gen::get_antigravity_mcp_paths());
+        .chain(crate::mcp_config_gen::get_claude_desktop_mcp_paths());
     let mut servers: Option<Vec<(String, Value)>> = None;
     for path in extra {
         if seen.contains(&path) {
