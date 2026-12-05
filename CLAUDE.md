@@ -7,7 +7,7 @@ This document serves as the single source of truth for AI agents (Claude Code, C
 
 ## 📌 Project Overview
 * **Name**: Craft-Studio (ArtCraft Studio)
-* **Goal**: A high-performance Windows desktop launcher and update manager for 13 official open-source creative/office apps written in Rust by ArtCraft.
+* **Goal**: A high-performance Windows desktop launcher and update manager for the official open-source creative/office Craft apps (19 in `registry.json`) written in Rust by ArtCraft.
 * **Repository**: [https://github.com/gochujangs33-dot/Craft-Studio](https://github.com/gochujangs33-dot/Craft-Studio)
 * **Official App Upstream**: `https://github.com/storytold/<id>`
 * **Primary Language**: Rust (Edition 2021)
@@ -23,17 +23,25 @@ Craft-Studio/
 ├── CLAUDE.md              # AI Agent onboarding & instruction manual (this file)
 ├── AGENTS.md              # Universal AI agent instruction spec
 ├── README.md              # Project documentation & user manual
-├── registry.json          # Master registry defining all 13 apps (metadata, extensions, repos)
+├── registry.json          # Master registry defining every app (metadata, extensions, repos)
 ├── launcher/              # Core launcher application (Rust + egui)
 │   ├── Cargo.toml         # Rust crate manifest & dependencies
 │   ├── build.rs           # Windows .ico resource linker (winresource)
 │   ├── assets/            # App icons, SVG/PNG logos, default window icons
 │   └── src/
 │       ├── main.rs        # Entry point, CLI file argument routing, Viewport & window settings
-│       ├── apps.rs        # App scanner, registry loader, process manager, multi-window runner
+│       ├── apps/          # registry.rs (registry.json) · install.rs (parallel scan, exe detection)
+│       │                  # process.rs (Runner, control ports) · window.rs (Win32 docking/capture)
+│       │                  # state.rs (state.json, log) · format.rs (date/size formatters)
+│       ├── companion/     # AI assistant: mod.rs (state) · panel.rs (UI) · rpc.rs (live app RPC)
+│       │                  # engine.rs (prompt router) · photo.rs · cad.rs · generators.rs
+│       ├── ui/            # Launcher GUI: mod.rs (Launcher) · frame.rs (eframe update loop)
+│       │                  # actions.rs · views.rs (cards/table) · dialogs.rs (update center, settings)
+│       │                  # overlays.rs (toasts, AI dock) · widgets.rs
 │       ├── updater.rs     # 3M-style in-place replacement update manager & GitHub release polling
-│       ├── theme.rs       # Colors, font injection (Malgun Gothic), custom dark design system
-│       └── ui.rs          # Launcher GUI, responsive card grid, update center dialog, settings
+│       ├── assoc.rs       # Windows / macOS file associations
+│       ├── ai_connect.rs, mcp_config_gen.rs  # MCP config sync for AI clients
+│       └── theme.rs       # Colors, font injection (Malgun Gothic), custom dark design system
 ├── scripts/               # Automation PowerShell scripts
 │   ├── build-all.ps1      # Compiles release binary and assembles dist/ bundle
 │   ├── package.ps1        # Creates standalone portable distribution ZIP (release/)
@@ -68,7 +76,7 @@ Craft-Studio/
 1. **Multi-Window Multitasking**:
    - Clicking `[▶ LAUNCH]` on an app must **always open a new independent process/window**.
    - Do **NOT** focus/raise an existing process instead of opening a new one; artists frequently work across multiple projects or open multiple instances of the same tool simultaneously.
-   - PIDs are tracked dynamically in `Runner` (`launcher/src/apps.rs`).
+   - PIDs are tracked dynamically in `Runner` (`launcher/src/apps/process.rs`).
 
 2. **Isolated Work Directory (`SavedFiles/`)**:
    - Every app runs with its working directory set to `<exe_dir>/SavedFiles/<AppName>/`.
@@ -85,6 +93,11 @@ Craft-Studio/
    - The launcher window starts with `.with_maximized(true)` to adapt seamlessly to any monitor DPI scale or resolution.
    - Tooltip delay is configured to `0.0s` (`s.interaction.tooltip_delay = 0.0_f32`) for instantaneous card hover descriptions.
    - The card grid calculates columns dynamically (`cols.clamp(2, 6)`) and splits widths evenly across available viewport width.
+
+6. **Control-RPC Token**:
+   - Never hard-code a control token. Use `apps::control_token()`: a random per-install token (OS CSPRNG) stored in `%APPDATA%\ArtCraftStudio\control.token`, passed to apps via `<ID>_CONTROL_TOKEN` / `ARTCRAFT_CONTROL_TOKEN` and to MCP bridges via `--control-token`.
+   - On startup `ai_connect::refresh_stale_token_configs` rewrites ArtCraft MCP entries that still carry an old token; configs without ArtCraft entries are never touched, and workspace `.mcp.json` files (which may be committed) are only written by the manual Settings sync.
+   - Automation (control RPC / MCP) may only read and write inside the SavedFiles base: `apps::automation_root(save_dir)` feeds `<ID>_AUTOMATION_READ_ROOT` / `_WRITE_ROOT`. Never widen it to a drive root.
 
 ---
 

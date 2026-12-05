@@ -25,7 +25,10 @@ fn silent_command(program: &str) -> Command {
 fn fetch_url_string(url: &str) -> Option<String> {
     let prog = if cfg!(windows) { "curl.exe" } else { "curl" };
     let output = silent_command(prog)
-        .args(["-k", "-L", "-s", "--max-time", "6", "-A", "ArtCraftStudio", url])
+        // TLS certificates are verified (no `-k`): the registry/version data fetched here decides
+        // which binaries the updater downloads and runs. curl.exe on Windows uses the system
+        // certificate store, so corporate SSL-inspection roots installed there still work.
+        .args(["-L", "-s", "--fail", "--max-time", "6", "-A", "ArtCraftStudio", url])
         .output()
         .ok()?;
     if output.status.success() {
@@ -275,11 +278,16 @@ impl UpdateManager {
             // Tier 0: Sync remote registry.json so new cards appear automatically (Immune to API rate limit)
             let reg_url = format!("https://raw.githubusercontent.com/{suite_repo}/main/registry.json");
             if let Some(reg_json) = fetch_url_string(&reg_url) {
-                if reg_json.starts_with('{') {
+                // Only replace the cached registry with a complete, schema-valid document so a
+                // truncated download or an HTML error page can never corrupt the app list.
+                if serde_json::from_str::<crate::apps::Registry>(&reg_json).is_ok_and(|r| !r.apps.is_empty()) {
                     if let Some(parent) = user_reg.parent() {
                         let _ = std::fs::create_dir_all(parent);
                     }
-                    let _ = std::fs::write(&user_reg, reg_json);
+                    let tmp = user_reg.with_extension("json.tmp");
+                    if std::fs::write(&tmp, &reg_json).is_ok() && std::fs::rename(&tmp, &user_reg).is_err() {
+                        let _ = std::fs::remove_file(&tmp);
+                    }
                 }
             }
 
@@ -412,10 +420,16 @@ impl UpdateManager {
         }
 
         // Ensure update script exists on disk
+        // Windows PowerShell 5.1 reads a BOM-less .ps1 in the ANSI code page (CP949 on Korean
+        // Windows), which garbles the script's Korean string literals, so prefix a UTF-8 BOM.
+        // One file per app keeps parallel "update all" runs from rewriting a script in use.
         #[cfg(windows)]
-        let script_path = std::env::temp_dir().join("artcraft_update_app.ps1");
+        let script_path = std::env::temp_dir().join(format!("artcraft_update_app_{app_id}.ps1"));
         #[cfg(windows)]
-        let _ = std::fs::write(&script_path, UPDATE_SCRIPT_PS1);
+        let _ = std::fs::write(
+            &script_path,
+            format!("\u{feff}{}", UPDATE_SCRIPT_PS1.trim_start_matches('\u{feff}')),
+        );
 
         #[cfg(not(windows))]
         let script_path = std::env::temp_dir().join("artcraft_update_app.sh");
@@ -481,8 +495,12 @@ impl UpdateManager {
 
                 if let Some(stdout) = proc.stdout.take() {
                     use std::io::{BufRead, BufReader};
-                    let reader = BufReader::new(stdout);
-                    for line in reader.lines().flatten() {
+                    let mut reader = BufReader::new(stdout);
+                    let mut buf = Vec::new();
+                    // Decode lossily: a line in an unexpected encoding must not drop progress updates.
+                    while reader.read_until(b'\n', &mut buf).map(|n| n > 0).unwrap_or(false) {
+                        let line = String::from_utf8_lossy(&buf).trim_end().to_string();
+                        buf.clear();
                         if let Some(rest) = line.strip_prefix("PROGRESS:") {
                             if let Some((p_str, desc)) = rest.split_once(':') {
                                 if let Ok(p_val) = p_str.parse::<f32>() {
@@ -542,10 +560,9 @@ impl UpdateManager {
                 None => (false, format!("{app_id} 업데이트 프로세스 실행 실패")),
             };
 
-            if success {
-                if let Ok(mut c) = completed_count.lock() {
-                    *c += 1;
-                }
+            // Count failures too, so batch progress reflects processed apps and can reach 100%.
+            if let Ok(mut c) = completed_count.lock() {
+                *c += 1;
             }
 
             if let Ok(mut set) = in_progress.lock() {
@@ -574,5 +591,28 @@ impl UpdateManager {
             events.push(ev);
         }
         events
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_newer;
+
+    #[test]
+    fn version_comparison() {
+        assert!(is_newer("0.25.1", "0.25.0"));
+        assert!(is_newer("v1.10.0", "1.9.9"));
+        assert!(is_newer("1.0.1", "1.0"));
+        assert!(!is_newer("1.0.0", "1.0.0"));
+        assert!(!is_newer("0.9.9", "v1.0.0"));
+        assert!(!is_newer("1.0", "1.0.1"));
+    }
+
+    #[test]
+    fn embedded_update_script_has_no_tls_bypass() {
+        let script = super::UPDATE_SCRIPT_PS1;
+        assert!(!script.contains("curl.exe -k"));
+        assert!(!script.contains("ServerCertificateValidationCallback = { $true }"));
+        assert!(!script.contains("PROGRESS:$pct:"), "colon after $pct is parsed as a drive-qualified variable");
     }
 }

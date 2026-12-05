@@ -1,7 +1,4 @@
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-try {
-    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-} catch {}
 
 $root = if ($PSScriptRoot) { Split-Path $PSScriptRoot -Parent } else { (Get-Location).Path }
 $registryPath = Join-Path $root "registry.json"
@@ -21,7 +18,7 @@ foreach ($app in $reg.apps) {
     } catch {
         # Fallback to curl
         $tmp = Join-Path $env:TEMP ("gh_rel_" + [System.Guid]::NewGuid().ToString("N") + ".json")
-        & curl.exe -s -k -L -H "User-Agent: ArtCraftStudio" "https://api.github.com/repos/$repoPath/releases/latest" -o $tmp
+        & curl.exe -s -L -H "User-Agent: ArtCraftStudio" "https://api.github.com/repos/$repoPath/releases/latest" -o $tmp
         if (Test-Path $tmp) {
             $raw = Get-Content $tmp -Raw
             $rel = $raw | ConvertFrom-Json

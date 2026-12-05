@@ -1,18 +1,35 @@
-//! Dark, hairline-bordered visual language matching the official ArtCraft launcher.
+//! Modern dark design system: layered surfaces, rounded shapes, soft shadows and a brand accent.
 
 use eframe::egui::{self, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Stroke, TextStyle, Visuals};
 use std::sync::Arc;
 
-pub const BG: Color32 = Color32::from_rgb(0x0B, 0x0B, 0x0C);
-pub const PANEL: Color32 = Color32::from_rgb(0x11, 0x11, 0x13);
-pub const CARD: Color32 = Color32::from_rgb(0x12, 0x12, 0x14);
-pub const CARD_HOVER: Color32 = Color32::from_rgb(0x18, 0x18, 0x1C);
-pub const LINE: Color32 = Color32::from_rgb(0x25, 0x25, 0x2A);
-pub const INK: Color32 = Color32::from_rgb(0xEC, 0xEC, 0xEE);
-pub const MUTED: Color32 = Color32::from_rgb(0x8C, 0x8C, 0x94);
-pub const DIM: Color32 = Color32::from_rgb(0x5C, 0x5C, 0x64);
+// Surfaces, from back to front. A cool near-black base with layered panels gives depth
+// without heavy borders (Fluent / Windows 11-style dark theme).
+pub const BG: Color32 = Color32::from_rgb(0x0E, 0x10, 0x14);
+pub const SIDEBAR: Color32 = Color32::from_rgb(0x12, 0x14, 0x19);
+pub const PANEL: Color32 = Color32::from_rgb(0x16, 0x19, 0x1F);
+pub const CARD: Color32 = Color32::from_rgb(0x16, 0x19, 0x20);
+pub const CARD_HOVER: Color32 = Color32::from_rgb(0x1C, 0x20, 0x29);
+pub const FIELD: Color32 = Color32::from_rgb(0x1A, 0x1D, 0x24);
+pub const LINE: Color32 = Color32::from_rgb(0x25, 0x29, 0x32);
+pub const LINE_STRONG: Color32 = Color32::from_rgb(0x34, 0x39, 0x45);
+
+// Text
+pub const INK: Color32 = Color32::from_rgb(0xEE, 0xF0, 0xF4);
+pub const MUTED: Color32 = Color32::from_rgb(0x9A, 0xA0, 0xAE);
+pub const DIM: Color32 = Color32::from_rgb(0x66, 0x6C, 0x7A);
+
+// Brand & status
+pub const BRAND: Color32 = Color32::from_rgb(0x7C, 0x8C, 0xFF);
+pub const BRAND_SOFT: Color32 = Color32::from_rgb(0x23, 0x28, 0x45);
 pub const OK: Color32 = Color32::from_rgb(0x3E, 0xD5, 0x98);
+pub const WARN: Color32 = Color32::from_rgb(0xF5, 0xC0, 0x40);
 pub const ERR: Color32 = Color32::from_rgb(0xF2, 0x55, 0x5A);
+
+// Shape scale
+pub const R_SM: u8 = 6;
+pub const R_MD: u8 = 10;
+pub const R_LG: u8 = 14;
 
 pub fn hex(s: &str) -> Color32 {
     let s = s.trim_start_matches('#');
@@ -73,36 +90,47 @@ pub fn apply(ctx: &egui::Context) {
     v.dark_mode = true;
     v.panel_fill = BG;
     v.window_fill = PANEL;
-    v.extreme_bg_color = Color32::from_rgb(0x0E, 0x0E, 0x10);
-    v.faint_bg_color = Color32::from_rgb(0x10, 0x10, 0x12);
+    v.extreme_bg_color = FIELD;
+    v.faint_bg_color = Color32::from_rgb(0x13, 0x16, 0x1B);
     v.window_stroke = Stroke::new(1.0_f32, LINE);
-    v.window_corner_radius = CornerRadius::ZERO;
-    v.menu_corner_radius = CornerRadius::ZERO;
-    v.window_shadow = egui::epaint::Shadow::NONE;
-    v.popup_shadow = egui::epaint::Shadow::NONE;
-    v.selection.bg_fill = Color32::from_rgb(0x2B, 0x2B, 0x33);
-    v.selection.stroke = Stroke::new(1.0_f32, INK);
-    v.hyperlink_color = INK;
+    v.window_corner_radius = CornerRadius::same(R_LG);
+    v.menu_corner_radius = CornerRadius::same(R_MD);
+    v.window_shadow = egui::epaint::Shadow {
+        offset: [0, 10],
+        blur: 32,
+        spread: 0,
+        color: Color32::from_black_alpha(140),
+    };
+    v.popup_shadow = egui::epaint::Shadow {
+        offset: [0, 6],
+        blur: 18,
+        spread: 0,
+        color: Color32::from_black_alpha(120),
+    };
+    v.selection.bg_fill = BRAND.gamma_multiply(0.35_f32);
+    v.selection.stroke = Stroke::new(1.0_f32, BRAND);
+    v.hyperlink_color = BRAND;
     v.override_text_color = Some(INK);
+    v.striped = true;
 
     let w = &mut v.widgets;
     for wv in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
-        wv.corner_radius = CornerRadius::ZERO;
+        wv.corner_radius = CornerRadius::same(R_SM + 2);
         wv.expansion = 0.0_f32;
     }
     w.noninteractive.bg_stroke = Stroke::new(1.0_f32, LINE);
     w.noninteractive.fg_stroke = Stroke::new(1.0_f32, MUTED);
-    w.inactive.bg_fill = Color32::from_rgb(0x15, 0x15, 0x18);
-    w.inactive.weak_bg_fill = w.inactive.bg_fill;
+    w.inactive.bg_fill = FIELD;
+    w.inactive.weak_bg_fill = FIELD;
     w.inactive.bg_stroke = Stroke::new(1.0_f32, LINE);
     w.inactive.fg_stroke = Stroke::new(1.0_f32, INK);
-    w.hovered.bg_fill = Color32::from_rgb(0x20, 0x20, 0x25);
+    w.hovered.bg_fill = Color32::from_rgb(0x22, 0x26, 0x30);
     w.hovered.weak_bg_fill = w.hovered.bg_fill;
-    w.hovered.bg_stroke = Stroke::new(1.0_f32, Color32::from_rgb(0x48, 0x48, 0x50));
+    w.hovered.bg_stroke = Stroke::new(1.0_f32, LINE_STRONG);
     w.hovered.fg_stroke = Stroke::new(1.0_f32, INK);
-    w.active.bg_fill = Color32::from_rgb(0x2A, 0x2A, 0x30);
+    w.active.bg_fill = Color32::from_rgb(0x2A, 0x2F, 0x3B);
     w.active.weak_bg_fill = w.active.bg_fill;
-    w.active.bg_stroke = Stroke::new(1.0_f32, INK);
+    w.active.bg_stroke = Stroke::new(1.0_f32, BRAND);
     w.active.fg_stroke = Stroke::new(1.0_f32, INK);
     w.open = w.hovered;
     ctx.set_visuals(v);
@@ -110,8 +138,10 @@ pub fn apply(ctx: &egui::Context) {
     ctx.style_mut(|s| {
         s.interaction.tooltip_delay = 0.0_f32;
         s.spacing.item_spacing = egui::vec2(8.0_f32, 6.0_f32);
-        s.spacing.button_padding = egui::vec2(10.0_f32, 5.0_f32);
-        s.spacing.interact_size.y = 24.0_f32;
+        s.spacing.button_padding = egui::vec2(12.0_f32, 6.0_f32);
+        s.spacing.interact_size.y = 28.0_f32;
+        s.spacing.menu_margin = egui::Margin::same(6);
+        s.spacing.window_margin = egui::Margin::same(16);
         s.text_styles.insert(TextStyle::Body, FontId::proportional(13.0_f32));
         s.text_styles.insert(TextStyle::Button, FontId::proportional(13.0_f32));
         s.text_styles.insert(TextStyle::Small, FontId::proportional(11.0_f32));

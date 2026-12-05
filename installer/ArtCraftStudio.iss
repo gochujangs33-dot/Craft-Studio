@@ -1,4 +1,4 @@
-; Inno Setup script: installs the launcher + all 13 Craft apps as ONE program.
+; Inno Setup script: installs the launcher + all Craft apps as ONE program.
 ; Only the launcher gets shortcuts, so users always start from the launcher screen.
 
 #define AppName "ArtCraft Studio"

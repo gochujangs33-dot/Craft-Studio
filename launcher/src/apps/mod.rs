@@ -1,0 +1,47 @@
+//! App registry, install detection, process management and persisted launcher state.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+mod registry;
+mod install;
+mod process;
+mod window;
+mod state;
+mod format;
+
+#[allow(unused_imports)]
+pub use registry::*;
+#[allow(unused_imports)]
+pub use install::*;
+#[allow(unused_imports)]
+pub use process::*;
+#[allow(unused_imports)]
+pub use window::*;
+#[allow(unused_imports)]
+pub use state::*;
+#[allow(unused_imports)]
+pub use format::*;
+
+#[cfg(test)]
+/// Manual benchmark: `cargo test --release time_scan -- --ignored --nocapture`.
+mod perf_probe {
+    #[test]
+    #[ignore]
+    fn time_scan() {
+        let reg = super::load_registry(std::path::Path::new(".."));
+        let dist = std::path::Path::new("../dist");
+        for _ in 0..3 {
+            let t = std::time::Instant::now();
+            let e = super::scan(&reg, &dist.join("apps"), dist, &dist.join("SavedFiles"));
+            let mid = t.elapsed();
+            let t2 = std::time::Instant::now();
+            for x in &e { let _ = super::get_app_window_info(&[], &x.meta.name()); }
+            println!("scan {} apps: {:?}; window lookup x{}: {:?}", e.len(), mid, e.len(), t2.elapsed());
+        }
+    }
+}
