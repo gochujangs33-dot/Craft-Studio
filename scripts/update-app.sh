@@ -26,9 +26,16 @@ if [ -n "$HOME" ]; then
 fi
 mkdir -p "$DEST_DIR" 2>/dev/null || true
 
-TMP_DIR="/tmp/ArtCraft_Update_${APP_ID}"
-rm -rf "$TMP_DIR" 2>/dev/null || true
-mkdir -p "$TMP_DIR"
+# Private, unpredictable work directories: mktemp -d always creates a fresh mode-0700
+# directory (independent of umask, so installed files keep their normal permissions).
+# Fixed names under the shared /tmp let another local user pre-create them and swap the
+# files that get installed or restored.
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_DIR=$(mktemp -d "${TMP_BASE%/}/ArtCraft_Update_${APP_ID}.XXXXXX") || {
+    echo "ERROR: 임시 폴더를 만들 수 없습니다." >&2
+    exit 3
+}
+trap 'rm -rf "$TMP_DIR"' EXIT
 
 DOWNLOAD_URL=""
 LATEST_TAG="${TARGET_VER:-latest}"
@@ -142,9 +149,10 @@ elif echo "$DOWNLOAD_URL" | grep -qi '\.dmg$'; then
 fi
 
 echo "PROGRESS:90:기존 앱 안전 백업 중..."
-BACKUP_DIR="/tmp/ArtCraft_Backup_${APP_ID}"
-rm -rf "$BACKUP_DIR" 2>/dev/null || true
-mkdir -p "$BACKUP_DIR"
+BACKUP_DIR=$(mktemp -d "${TMP_BASE%/}/ArtCraft_Backup_${APP_ID}.XXXXXX") || {
+    echo "백업 폴더를 만들 수 없어 업데이트를 중단했습니다. 설치된 파일은 그대로입니다." >&2
+    exit 5
+}
 if [ -d "$DEST_DIR" ] && [ -n "$(ls -A "$DEST_DIR" 2>/dev/null)" ]; then
     # Without a complete backup a failed replacement could not be rolled back: stop first.
     if ! cp -R "$DEST_DIR"/. "$BACKUP_DIR"/; then
