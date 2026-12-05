@@ -649,10 +649,11 @@ impl Launcher {
                 };
                 ui.label(RichText::new(ai_hdr).font(mono(11.0_f32)).color(Color32::from_rgb(0x4C, 0xCE, 0xAC)));
                 ui.add_space(2.0_f32);
+                let n_apps = self.entries.len();
                 let ai_sub = if ko {
-                    "Cursor, Claude Desktop, Antigravity(.mcp.json) 등 외부 AI 도구들이 14종 Craft 앱을 MCP 및 --bridge 모드로 직접 제어할 수 있도록 원클릭으로 자동 등록합니다."
+                    format!("Cursor, Claude Desktop, Antigravity(.mcp.json) 등 외부 AI 도구들이 {n_apps}종 Craft 앱을 MCP 및 --bridge 모드로 직접 제어할 수 있도록 원클릭으로 자동 등록합니다.")
                 } else {
-                    "One-click auto-registration for Cursor, Claude Desktop, Antigravity (.mcp.json) to control 14 Craft apps via MCP & --bridge mode."
+                    format!("One-click auto-registration for Cursor, Claude Desktop, Antigravity (.mcp.json) to control {n_apps} Craft apps via MCP & --bridge mode.")
                 };
                 ui.label(RichText::new(ai_sub).size(10.0_f32).color(DIM));
                 ui.add_space(6.0_f32);
@@ -666,14 +667,14 @@ impl Launcher {
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             let btn_title = if ko {
-                                "Cursor / Claude / Antigravity에 14종 Craft 앱 연동 설정 자동 주입"
+                                format!("Cursor / Claude / Antigravity에 {n_apps}종 Craft 앱 연동 설정 자동 주입")
                             } else {
-                                "Auto-Inject 14 Craft Apps MCP Bridge to Cursor / Claude / Antigravity"
+                                format!("Auto-Inject {n_apps} Craft Apps MCP Bridge to Cursor / Claude / Antigravity")
                             };
                             let btn_tip = if ko {
-                                "클릭 시 PC에 설치된 Cursor(%USERPROFILE%\\.cursor\\mcp.json), Claude Desktop(%APPDATA%\\Claude), Antigravity(.mcp.json)에 14종 앱의 고유 포트(49152~)와 보안 토큰이 포함된 --bridge 설정을 즉시 병합 주입합니다."
+                                format!("클릭 시 PC에 설치된 Cursor(%USERPROFILE%\\.cursor\\mcp.json), Claude Desktop(%APPDATA%\\Claude), Antigravity(.mcp.json)에 {n_apps}종 앱의 고유 포트(49152~)와 보안 토큰이 포함된 --bridge 설정을 즉시 병합 주입합니다.")
                             } else {
-                                "Merges MCP bridge settings with ports and security token into Cursor, Claude Desktop, and Antigravity."
+                                "Merges MCP bridge settings with ports and security token into Cursor, Claude Desktop, and Antigravity.".to_string()
                             };
 
                             let inject_btn = egui::Button::new(
@@ -685,7 +686,7 @@ impl Launcher {
                             .fill(Color32::from_rgb(0x50, 0xFA, 0x9E))
                             .corner_radius(6.0_f32);
 
-                            if ui.add(inject_btn).on_hover_text(btn_tip).clicked() {
+                            if ui.add(inject_btn).on_hover_text(&btn_tip).clicked() {
                                 let reports = crate::mcp_config_gen::sync_all_ai_mcp_configs(
                                     &self.entries,
                                     Some(&self.saves_dir),

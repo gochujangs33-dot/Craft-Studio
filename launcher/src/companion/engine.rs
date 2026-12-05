@@ -406,7 +406,7 @@ pub(super) fn process_ai_request(
         ));
     }
 
-    // 3. Specialized Multi-Craft Domain Generators for all other 13 Craft apps
+    // 3. Specialized Multi-Craft Domain Generators for the other Craft apps
     // (1) WordCraft: Documents, proposals, reports
     if target_app_lower == "wordcraft" || prompt_lower.contains("보고서") || prompt_lower.contains("기획서") || prompt_lower.contains("회의록") || prompt_lower.contains("문서") || prompt_lower.contains("이력서") || prompt_lower.contains("초안") {
         let doc_name = format!("doc_{timestamp}.md");
@@ -734,7 +734,7 @@ pub(super) fn process_ai_request(
 
     // 4. Fallback general assistant answer
     let mut msg = format!("💡 요청하신 작업('{prompt}')에 맞춰 {target_app} AI 도우미가 대기 중입니다.\n\n");
-    msg.push_str("📋 [14개 Craft 앱 AI Copilot 지원 기능]:\n");
+    msg.push_str("📋 [Craft 앱 AI Copilot 지원 기능]:\n");
     msg.push_str("• PhotoCraft: '배경 지워줘', '배경 흐리게', '더 밝게', '흑백', '회전', '반전', '대비' 등 캔버스 즉시 제어\n");
     msg.push_str("• WordCraft / HopCraft: 기획서, 보고서, 한글 공문서 초안 작성 및 자동 열기\n");
     msg.push_str("• GridCraft: 가계부, 견적서, 매출 통계 스프레드시트 수식 표 자동 생성\n");

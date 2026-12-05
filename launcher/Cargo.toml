@@ -2,7 +2,7 @@
 name = "artcraft-studio"
 version = "1.0.11"
 edition = "2021"
-description = "ArtCraft Studio - one launcher for all 13 open-source Craft apps"
+description = "ArtCraft Studio - one launcher for all the open-source Craft apps"
 license = "Apache-2.0"
 
 [[bin]]

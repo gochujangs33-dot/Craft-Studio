@@ -3,7 +3,7 @@
 #[allow(unused_imports)]
 use super::*;
 
-// Specialized Generators for All 14 Craft Apps
+// Specialized Generators for the Craft Apps
 // ---------------------------------------------------------------------------
 
 pub(super) fn generate_wordcraft_doc(prompt: &str, timestamp: u64) -> String {

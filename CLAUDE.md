@@ -7,7 +7,7 @@ This document serves as the single source of truth for AI agents (Claude Code, C
 
 ## 📌 Project Overview
 * **Name**: Craft-Studio (ArtCraft Studio)
-* **Goal**: A high-performance Windows desktop launcher and update manager for 13 official open-source creative/office apps written in Rust by ArtCraft.
+* **Goal**: A high-performance Windows desktop launcher and update manager for the official open-source creative/office Craft apps (19 in `registry.json`) written in Rust by ArtCraft.
 * **Repository**: [https://github.com/gochujangs33-dot/Craft-Studio](https://github.com/gochujangs33-dot/Craft-Studio)
 * **Official App Upstream**: `https://github.com/storytold/<id>`
 * **Primary Language**: Rust (Edition 2021)
@@ -23,7 +23,7 @@ Craft-Studio/
 ├── CLAUDE.md              # AI Agent onboarding & instruction manual (this file)
 ├── AGENTS.md              # Universal AI agent instruction spec
 ├── README.md              # Project documentation & user manual
-├── registry.json          # Master registry defining all 13 apps (metadata, extensions, repos)
+├── registry.json          # Master registry defining every app (metadata, extensions, repos)
 ├── launcher/              # Core launcher application (Rust + egui)
 │   ├── Cargo.toml         # Rust crate manifest & dependencies
 │   ├── build.rs           # Windows .ico resource linker (winresource)
