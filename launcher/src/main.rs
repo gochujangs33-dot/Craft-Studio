@@ -1,10 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod apps;
-mod ai_connect;
 mod assoc;
 mod companion;
-pub mod mcp_config_gen;
 mod theme;
 mod ui;
 mod updater;

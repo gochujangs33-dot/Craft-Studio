@@ -39,6 +39,8 @@ pub struct AppMeta {
     pub exe: Option<String>,
     /// Arguments that start the app's built-in MCP server via `<id>-cli`.
     /// `{saves}` is replaced with the app's SavedFiles folder.
+    /// Kept in registry.json for reference; the launcher no longer writes AI-client configs.
+    #[allow(dead_code)]
     #[serde(default)]
     pub mcp_args: Vec<String>,
 }
