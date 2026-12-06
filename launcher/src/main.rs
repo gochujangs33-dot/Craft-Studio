@@ -2,7 +2,6 @@
 
 mod apps;
 mod assoc;
-mod companion;
 mod theme;
 mod ui;
 mod updater;

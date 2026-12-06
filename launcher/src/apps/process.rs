@@ -93,8 +93,7 @@ pub fn get_app_control_port(id: &str) -> Option<u16> {
 
 /// Control port for a new instance of `id`.
 ///
-/// The first instance gets the app's fixed port (the one MCP bridges and the companion talk
-/// to). If that port is already taken, typically by another window of the same app, the new
+/// The first instance gets the app's fixed port (the one MCP bridges talk to). If that port is already taken, typically by another window of the same app, the new
 /// instance gets a free OS-assigned port instead: with the same port it would fail to bind
 /// ("os error 10048") and run without any control channel.
 pub fn instance_control_port(id: &str) -> Option<u16> {
@@ -116,8 +115,8 @@ fn port_is_free(port: u16) -> bool {
 
 /// Folder Craft apps may read and write through automation (control RPC / MCP): the
 /// SavedFiles base that holds every app's work folder (`save_dir` is `<base>/<AppName>`).
-/// The whole base, not just this app's folder, so a document the companion generated for one
-/// app can be opened by another. Follows a custom SavedFiles location.
+/// The whole base, not just this app's folder, so a document saved by one app can be opened
+/// by another. Follows a custom SavedFiles location.
 pub fn automation_root(save_dir: &Path) -> PathBuf {
     save_dir
         .parent()

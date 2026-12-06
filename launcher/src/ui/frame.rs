@@ -1,4 +1,4 @@
-//! Per-frame update loop (eframe::App): event polling, repaint scheduling and companions.
+//! Per-frame update loop (eframe::App): event polling and repaint scheduling.
 
 #[allow(unused_imports)]
 use super::*;
@@ -114,110 +114,6 @@ impl eframe::App for Launcher {
         self.progress_modal(ctx);
         self.drop_overlay(ctx);
         self.toasts_ui(ctx);
-
-        // Render SolidCraft-style Assistant (Ctrl+Shift+A / Toolbar AI button / View -> Assistant) inside running apps
-        let mut companion_actions = Vec::new();
-        let temp_dir = std::env::temp_dir().join("ArtCraftCompanion");
-        let mut any_companion_active = false;
-        let mut any_companion_waiting = false;
-        let hotkey_ctrl_shift_a = crate::apps::check_ctrl_shift_a_edge();
-        let mut state_dirty = false;
-
-        for (app_id, companion) in self.companions.iter_mut() {
-            if app_id.eq_ignore_ascii_case("solidcraft") || app_id.eq_ignore_ascii_case("craft-anything") {
-                continue;
-            }
-            if !companion.is_open {
-                continue;
-            }
-            let pids = self.runner.pids(app_id);
-            let app_name = self
-                .entries
-                .iter()
-                .find(|e| &e.meta.id == app_id)
-                .map(|e| e.meta.name().to_string())
-                .unwrap_or_else(|| app_id.clone());
-
-            let win_info = crate::apps::get_app_window_info(&pids, &app_name);
-            let is_running = !pids.is_empty() || win_info.is_some();
-            if !is_running {
-                // Assistant is open but its app has no window yet (or was closed): poll slowly.
-                any_companion_waiting = true;
-                continue;
-            }
-            any_companion_active = true;
-
-            // Toggle Assistant panel when user presses Ctrl + Shift + A inside the active app
-            if hotkey_ctrl_shift_a {
-                if let Some((target_hwnd, _)) = win_info {
-                    if crate::apps::is_specific_app_foreground(target_hwnd, &app_name, &pids) {
-                        companion.is_minimized = !companion.is_minimized;
-                        companion.show_view_menu = false;
-                    }
-                }
-            }
-
-            if companion.api_key.is_empty() && !self.state.gemini_api_key.is_empty() {
-                companion.api_key = self.state.gemini_api_key.clone();
-            }
-
-            let prev_key = companion.api_key.clone();
-            let prev_prov = companion.provider.to_u8();
-
-            let mut action = None;
-            companion.render_for_app(
-                ctx,
-                app_id,
-                &app_name,
-                &pids,
-                &self.entries,
-                &self.saves_dir,
-                &temp_dir,
-                &mut action,
-                win_info,
-            );
-
-            if companion.api_key != prev_key {
-                self.state.gemini_api_key = companion.api_key.clone();
-                state_dirty = true;
-            }
-            if companion.provider.to_u8() != prev_prov {
-                self.state.ai_provider = companion.provider.to_u8();
-                state_dirty = true;
-            }
-
-            if let Some((target, file_path)) = action {
-                companion_actions.push((target, file_path));
-            }
-        }
-        if state_dirty {
-            self.state.save();
-        }
-        if any_companion_active {
-            ctx.request_repaint_after(Duration::from_millis(50));
-        } else if any_companion_waiting {
-            ctx.request_repaint_after(Duration::from_millis(500));
-        }
-        for (target, file_path) in companion_actions {
-            let pids = self.runner.pids(&target);
-            let app_name = self
-                .entries
-                .iter()
-                .find(|e| e.meta.id == target)
-                .map(|e| e.meta.name().to_string())
-                .unwrap_or_else(|| target.clone());
-
-            let is_running = !pids.is_empty() || crate::apps::get_app_window_info(&pids, &app_name).is_some();
-            if is_running {
-                // Apply directly to the currently running window; never spawn a new window
-                crate::apps::open_file_in_running_app(&target, &file_path, &pids, &app_name);
-                continue;
-            }
-
-            if let Some(pos) = self.entries.iter().position(|e| e.meta.id == target) {
-                self.launch(ctx, pos, Some(&file_path));
-            }
-        }
 
         for a in actions {
             self.apply_action(ctx, a);

@@ -18,12 +18,6 @@ pub struct State {
     pub language: String, // "ko" or "en"
     #[serde(default)]
     pub custom_saves_dir: Option<String>,
-    #[serde(default)]
-    pub auto_show_companion: bool,
-    #[serde(default)]
-    pub gemini_api_key: String,
-    #[serde(default)]
-    pub ai_provider: u8,
     /// Custom user-specified GitHub repos per app (e.g. "myusername/cutcraft")
     #[serde(default)]
     pub custom_repos: HashMap<String, String>,
@@ -42,9 +36,6 @@ impl Default for State {
             minimize_on_open: false,
             language: "ko".to_string(),
             custom_saves_dir: None,
-            auto_show_companion: false,
-            gemini_api_key: String::new(),
-            ai_provider: 0,
             custom_repos: HashMap::new(),
         }
     }

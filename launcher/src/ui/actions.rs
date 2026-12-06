@@ -42,15 +42,6 @@ impl Launcher {
         match self.runner.launch(&id, &exe, &save_dir, file) {
             Ok(pid) => {
                 apps::log(&format!("launched {id} (pid {pid}) exe={exe:?} file={file:?} save_dir={save_dir:?}"));
-                self.active_companion_app = id.clone();
-                if !id.eq_ignore_ascii_case("solidcraft") && !id.eq_ignore_ascii_case("craft-anything") {
-                    let comp = self.companions.entry(id.clone()).or_insert_with(|| crate::companion::CompanionState::new_for_app(&id, &name));
-                    comp.is_open = true;
-                    if comp.api_key.is_empty() && !self.state.gemini_api_key.is_empty() {
-                        comp.api_key = self.state.gemini_api_key.clone();
-                    }
-                    comp.provider = crate::companion::AiProvider::from_u8(self.state.ai_provider);
-                }
                 self.state.last_opened.insert(id.clone(), apps::now_secs());
                 let run_count = self.runner.pids(&id).len();
                 let what = if self.is_ko() {

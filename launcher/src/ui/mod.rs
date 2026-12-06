@@ -82,9 +82,6 @@ pub struct Launcher {
     pending_files: Vec<PathBuf>,
     /// App to start once its install finishes, plus the file the user asked it to open.
     launch_after_install: Option<(String, Option<PathBuf>)>,
-    companions: HashMap<String, crate::companion::CompanionState>,
-    pub active_companion_app: String,
-    pub embedded_ai_open: bool,
     manual_check_requested: bool,
     pub repo_editor_app: Option<String>,
     pub repo_editor_input: String,
@@ -129,14 +126,6 @@ impl Launcher {
             saves_dir.display(),
             entries.len()
         ));
-        let mut companions: HashMap<String, crate::companion::CompanionState> = HashMap::new();
-        for e in &entries {
-            let id = e.meta.id.clone();
-            let name = e.meta.name().to_string();
-            let mut comp = crate::companion::CompanionState::new_for_app(&id, &name);
-            comp.is_open = state.auto_show_companion;
-            companions.insert(id.clone(), comp);
-        }
 
         let mut launcher = Self {
             exe_dir: exe_dir.clone(),
@@ -162,9 +151,6 @@ impl Launcher {
             last_poll: Instant::now(),
             pending_files: file_args,
             launch_after_install: None,
-            companions,
-            active_companion_app: "photocraft".to_string(),
-            embedded_ai_open: false,
             manual_check_requested: false,
             repo_editor_app: None,
             repo_editor_input: String::new(),
