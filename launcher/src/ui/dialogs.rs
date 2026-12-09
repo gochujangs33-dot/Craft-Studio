@@ -251,6 +251,10 @@ impl Launcher {
                 ui.label(RichText::new(desc).size(12.0_f32).color(MUTED));
                 ui.add_space(10.0_f32);
 
+                if self.launcher_update_banner(ui, actions) {
+                    ui.add_space(8.0_f32);
+                }
+
                 let upd_count = self.available_update_count();
                 let is_upd_all = self.updater.has_active_updates();
 

@@ -153,6 +153,53 @@ impl Launcher {
 
     // ------------------------------------------------------------ launcher page
 
+    /// "New launcher on my GitHub" banner with a one-click self-update. Returns whether it was shown.
+    pub(super) fn launcher_update_banner(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) -> bool {
+        let Some(rel) = self.launcher_release.clone() else { return false };
+        let ko = self.is_ko();
+        Frame::new()
+            .fill(OK.gamma_multiply(0.10_f32))
+            .stroke(Stroke::new(1.0_f32, OK.gamma_multiply(0.45_f32)))
+            .corner_radius(R_LG)
+            .inner_margin(Margin::symmetric(16, 10))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    if self.self_updating {
+                        ui.spinner();
+                    } else {
+                        ui.label(RichText::new("⬆").size(18.0_f32).color(OK));
+                    }
+                    ui.vertical(|ui| {
+                        let cur = crate::self_update::CURRENT_VERSION;
+                        let title = if ko {
+                            format!("ArtCraft Studio 런처 새 버전 v{} (현재 v{cur})", rel.version)
+                        } else {
+                            format!("ArtCraft Studio launcher v{} available (current v{cur})", rel.version)
+                        };
+                        let sub = if self.self_updating {
+                            if ko { "다운로드하고 교체하는 중입니다. 끝나면 자동으로 다시 시작합니다." } else { "Downloading and swapping; restarts automatically when done." }
+                        } else if ko {
+                            "런처만 교체하고 다시 시작합니다. 설치된 앱과 작업 파일(SavedFiles)은 그대로입니다."
+                        } else {
+                            "Only the launcher is replaced, then restarted. Installed apps and SavedFiles stay as they are."
+                        };
+                        ui.label(RichText::new(title).size(13.0_f32).strong().color(OK));
+                        ui.label(RichText::new(sub).size(11.5_f32).color(MUTED));
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let lbl = if ko { "런처 업데이트" } else { "Update launcher" };
+                        ui.add_enabled_ui(!self.self_updating, |ui| {
+                            if primary_button(ui, lbl, OK, vec2(0.0_f32, 32.0_f32)).clicked() {
+                                actions.push(Action::UpdateLauncher);
+                            }
+                        });
+                    });
+                });
+            });
+        true
+    }
+
     pub(super) fn launcher_view(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let ko = self.is_ko();
         let total = self.entries.len();
@@ -189,6 +236,10 @@ impl Launcher {
             });
         });
         ui.add_space(16.0_f32);
+
+        if self.launcher_update_banner(ui, actions) {
+            ui.add_space(10.0_f32);
+        }
 
         // Update banner: one-click update right from the main screen
         let upd_count = self.available_update_count();

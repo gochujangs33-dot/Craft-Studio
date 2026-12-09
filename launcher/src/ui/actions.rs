@@ -136,12 +136,31 @@ impl Launcher {
                 self.upstream_check_requested = upstream;
                 let repos = self.update_repos();
                 self.updater.check_all_updates(repos, upstream);
+                self.check_launcher_update(true);
                 let msg = match (self.is_ko(), upstream) {
                     (true, true) => "내 깃허브와 원본 저장소의 최신 버전을 확인하고 있습니다...",
                     (true, false) => "내 깃허브의 최신 버전 정보를 확인하고 있습니다...",
                     (false, true) => "Checking my GitHub and the original repositories...",
                     (false, false) => "Checking my GitHub for updates...",
                 };
+                self.toast(msg, OK);
+            }
+            Action::UpdateLauncher => {
+                let Some(rel) = self.launcher_release.clone() else { return };
+                if self.self_updating {
+                    return;
+                }
+                self.self_updating = true;
+                self.state.save();
+                let msg = if self.is_ko() {
+                    format!("런처 v{} 다운로드 중... 완료되면 자동으로 다시 시작합니다.", rel.version)
+                } else {
+                    format!("Downloading launcher v{}... it restarts automatically when done.", rel.version)
+                };
+                let tx = self.self_update_tx.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(SelfUpdateEvent::Applied(crate::self_update::apply(&rel)));
+                });
                 self.toast(msg, OK);
             }
             Action::Update(i) => {

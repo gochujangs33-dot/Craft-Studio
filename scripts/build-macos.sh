@@ -158,6 +158,11 @@ ZIP_ITEMS=("ArtCraftStudio.app")
 zip -r -q "${RELEASE_DIR}/ArtCraftStudio-macos-arm64.zip" "${ZIP_ITEMS[@]}"
 cp -f "${RELEASE_DIR}/ArtCraftStudio-macos-arm64.zip" "${RELEASE_DIR}/ArtCraftStudio-macos-universal.zip" 2>/dev/null || true
 
+# Launcher-only asset for the in-app self-update: just the ArtCraftStudio binary, so an
+# installed app swaps its launcher without re-downloading the bundled Craft apps.
+rm -f "${RELEASE_DIR}/ArtCraftStudio-macos-launcher.zip"
+(cd "${MACOS_DIR}" && zip -q "${RELEASE_DIR}/ArtCraftStudio-macos-launcher.zip" ArtCraftStudio)
+
 # If on macOS, build .dmg using hdiutil
 if command -v hdiutil >/dev/null 2>&1; then
     DMG_TMP="${ROOT_DIR}/target/dmg_tmp"
@@ -178,3 +183,4 @@ echo "==> macOS build complete! Artifacts:"
 echo "    App Bundle: ${APP_BUNDLE}"
 echo "    DMG:        ${RELEASE_DIR}/ArtCraftStudio-macos.dmg"
 echo "    ZIP:        ${RELEASE_DIR}/ArtCraftStudio-macos-arm64.zip"
+echo "    Launcher:   ${RELEASE_DIR}/ArtCraftStudio-macos-launcher.zip (self-update asset)"

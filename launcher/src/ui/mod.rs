@@ -46,6 +46,14 @@ enum Filter {
     Running,
 }
 
+/// Results of the launcher's own update, sent from background threads.
+enum SelfUpdateEvent {
+    /// A check finished; `manual` when the user asked for it.
+    Checked { release: Option<crate::self_update::LauncherRelease>, manual: bool },
+    /// The new binary is in place (path to start), or the update failed.
+    Applied(Result<PathBuf, String>),
+}
+
 enum Action {
     Open(usize),
     Folder(PathBuf),
@@ -55,6 +63,8 @@ enum Action {
     CheckUpdates,
     /// Check the user's own GitHub and the original repositories (update center only).
     CheckAllSources,
+    /// Replace the launcher itself with the newer release and restart it.
+    UpdateLauncher,
     Update(usize),
     UpdateAll,
     EditRepo(String),
@@ -88,6 +98,14 @@ pub struct Launcher {
     manual_check_requested: bool,
     /// The running check also asks the original repositories (started from the update center).
     upstream_check_requested: bool,
+    /// Newer launcher published in the suite's latest release.
+    launcher_release: Option<crate::self_update::LauncherRelease>,
+    /// The launcher is downloading / swapping its own binary.
+    self_updating: bool,
+    /// A launcher release check is running in the background.
+    launcher_check_pending: bool,
+    self_update_tx: std::sync::mpsc::Sender<SelfUpdateEvent>,
+    self_update_rx: std::sync::mpsc::Receiver<SelfUpdateEvent>,
     pub repo_editor_app: Option<String>,
     pub repo_editor_input: String,
 }
@@ -132,6 +150,9 @@ impl Launcher {
             entries.len()
         ));
 
+        crate::self_update::cleanup_previous();
+        let (self_update_tx, self_update_rx) = std::sync::mpsc::channel();
+
         let mut launcher = Self {
             exe_dir: exe_dir.clone(),
             registry,
@@ -158,6 +179,11 @@ impl Launcher {
             launch_after_install: None,
             manual_check_requested: false,
             upstream_check_requested: false,
+            launcher_release: None,
+            self_updating: false,
+            launcher_check_pending: false,
+            self_update_tx,
+            self_update_rx,
             repo_editor_app: None,
             repo_editor_input: String::new(),
         };
@@ -169,8 +195,20 @@ impl Launcher {
         // the user checks versions in the update center.
         let repos = launcher.update_repos();
         launcher.updater.check_all_updates(repos, false);
+        // The launcher itself is released on my GitHub too, so it is checked on every start.
+        launcher.check_launcher_update(false);
 
         launcher
+    }
+
+    /// Asks the suite's latest release for a newer launcher in the background.
+    fn check_launcher_update(&mut self, manual: bool) {
+        self.launcher_check_pending = true;
+        let tx = self.self_update_tx.clone();
+        std::thread::spawn(move || {
+            let release = crate::self_update::check();
+            let _ = tx.send(SelfUpdateEvent::Checked { release, manual });
+        });
     }
 
     /// (app id, repository to check, whether the user linked that repository) for every app.

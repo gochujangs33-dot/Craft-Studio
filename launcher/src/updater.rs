@@ -22,7 +22,7 @@ fn silent_command(program: &str) -> Command {
 }
 
 /// Fetches response body from a URL using curl, automatically stripping UTF-8 BOM
-fn fetch_url_string(url: &str) -> Option<String> {
+pub(crate) fn fetch_url_string(url: &str) -> Option<String> {
     let prog = if cfg!(windows) { "curl.exe" } else { "curl" };
     let output = silent_command(prog)
         // TLS certificates are verified (no `-k`): the registry/version data fetched here decides

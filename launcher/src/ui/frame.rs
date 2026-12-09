@@ -8,6 +8,59 @@ impl eframe::App for Launcher {
         if self.updater.is_checking {
             ctx.request_repaint_after(Duration::from_millis(100));
         }
+        if self.self_updating || self.launcher_check_pending {
+            ctx.request_repaint_after(Duration::from_millis(250));
+        }
+
+        // Launcher self-update events
+        while let Ok(ev) = self.self_update_rx.try_recv() {
+            match ev {
+                SelfUpdateEvent::Checked { release, manual } => {
+                    self.launcher_check_pending = false;
+                    let ko = self.is_ko();
+                    match &release {
+                        Some(rel) if self.launcher_release.as_ref() != Some(rel) => {
+                            let msg = if ko {
+                                format!("⚡ 내 깃허브에 런처 새 버전 v{}이 있습니다. [런처 업데이트]를 눌러 업데이트해주세요.", rel.version)
+                            } else {
+                                format!("⚡ Launcher v{} is on my GitHub. Press [Update launcher] to update.", rel.version)
+                            };
+                            self.toast(msg, WARN);
+                        }
+                        None if manual => {
+                            let msg = if ko {
+                                format!("런처는 최신 버전입니다 (v{}).", crate::self_update::CURRENT_VERSION)
+                            } else {
+                                format!("The launcher is up to date (v{}).", crate::self_update::CURRENT_VERSION)
+                            };
+                            self.toast(msg, MUTED);
+                        }
+                        _ => {}
+                    }
+                    self.launcher_release = release;
+                }
+                SelfUpdateEvent::Applied(Ok(target)) => {
+                    self.state.save();
+                    match crate::self_update::relaunch(&target) {
+                        Ok(()) => std::process::exit(0),
+                        Err(e) => {
+                            self.self_updating = false;
+                            let msg = if self.is_ko() {
+                                format!("런처를 업데이트했지만 다시 시작하지 못했습니다: {e}. 런처를 직접 다시 실행해주세요.")
+                            } else {
+                                format!("The launcher was updated but could not restart: {e}. Please start it again.")
+                            };
+                            self.toast(msg, ERR);
+                        }
+                    }
+                }
+                SelfUpdateEvent::Applied(Err(e)) => {
+                    self.self_updating = false;
+                    let msg = if self.is_ko() { format!("런처 업데이트 실패: {e}") } else { format!("Launcher update failed: {e}") };
+                    self.toast(msg, ERR);
+                }
+            }
+        }
 
         // Poll background updater events
         for (app_id, success, msg) in self.updater.poll_events() {

@@ -4,6 +4,7 @@ mod apps;
 mod assoc;
 mod theme;
 mod ui;
+mod self_update;
 mod updater;
 
 use eframe::egui;
