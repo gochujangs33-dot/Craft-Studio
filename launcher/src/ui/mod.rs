@@ -51,7 +51,10 @@ enum Action {
     Folder(PathBuf),
     Url(String),
     Rescan,
+    /// Check the user's own GitHub for updates.
     CheckUpdates,
+    /// Check the user's own GitHub and the original repositories (update center only).
+    CheckAllSources,
     Update(usize),
     UpdateAll,
     EditRepo(String),
@@ -83,6 +86,8 @@ pub struct Launcher {
     /// App to start once its install finishes, plus the file the user asked it to open.
     launch_after_install: Option<(String, Option<PathBuf>)>,
     manual_check_requested: bool,
+    /// The running check also asks the original repositories (started from the update center).
+    upstream_check_requested: bool,
     pub repo_editor_app: Option<String>,
     pub repo_editor_input: String,
 }
@@ -152,6 +157,7 @@ impl Launcher {
             pending_files: file_args,
             launch_after_install: None,
             manual_check_requested: false,
+            upstream_check_requested: false,
             repo_editor_app: None,
             repo_editor_input: String::new(),
         };
@@ -159,30 +165,39 @@ impl Launcher {
         // Auto-register Windows file associations on startup if missing or moved to a new PC/folder.
         crate::assoc::ensure_registered_for_current_path(&launcher.entries);
 
-        // 3M-style Startup Auto-Check: automatically match versions from GitHub on launch
-        let repos: Vec<(String, String, bool)> = launcher
-            .entries
-            .iter()
-            .map(|e| {
-                let is_custom = launcher.state.custom_repos.contains_key(&e.meta.id);
-                let r = launcher.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
-                (e.meta.id.clone(), r, is_custom)
-            })
-            .collect();
-        launcher.updater.check_all_updates(repos);
+        // Startup check: only the user's own GitHub. Original repositories are asked only when
+        // the user checks versions in the update center.
+        let repos = launcher.update_repos();
+        launcher.updater.check_all_updates(repos, false);
 
         launcher
     }
 
+    /// (app id, repository to check, whether the user linked that repository) for every app.
+    fn update_repos(&self) -> Vec<(String, String, bool)> {
+        self.entries
+            .iter()
+            .map(|e| {
+                let is_custom = self.state.custom_repos.contains_key(&e.meta.id);
+                let r = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
+                (e.meta.id.clone(), r, is_custom)
+            })
+            .collect()
+    }
+
+    /// Updates from the user's own GitHub: these are announced on the main screen.
     fn available_update_count(&self) -> usize {
+        self.update_count(crate::updater::UpdateSource::Mine)
+    }
+
+    /// Installed apps whose pending update comes from `source`.
+    fn update_count(&self, source: crate::updater::UpdateSource) -> usize {
         self.entries
             .iter()
             .filter(|e| {
-                if let (Some(cur), Some(latest)) = (&e.version, self.updater.latest_version(&e.meta.id)) {
-                    crate::updater::is_newer(&latest, cur)
-                } else {
-                    false
-                }
+                self.updater
+                    .pending_update(&e.meta.id, e.version.as_deref())
+                    .is_some_and(|(s, _)| s == source)
             })
             .count()
     }

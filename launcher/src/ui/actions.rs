@@ -19,7 +19,7 @@ impl Launcher {
                 self.updater.start_batch(1);
             }
             // Automatically trigger in-app download and installation then auto-run!
-            if self.updater.update_app(&id, &repo, &dir) {
+            if self.updater.update_app(&id, &repo, &dir, crate::updater::UpdateSource::Mine) {
                 let msg = if self.is_ko() {
                     format!("{name} 실행을 위해 준비 중입니다. 완료 즉시 자동 실행됩니다...")
                 } else {
@@ -127,22 +127,20 @@ impl Launcher {
                 };
                 self.toast(msg, MUTED);
             }
-            Action::CheckUpdates => {
+            Action::CheckUpdates | Action::CheckAllSources => {
+                let upstream = matches!(a, Action::CheckAllSources);
+                if self.updater.is_checking {
+                    return;
+                }
                 self.manual_check_requested = true;
-                let repos: Vec<(String, String, bool)> = self
-                    .entries
-                    .iter()
-                    .map(|e| {
-                        let is_custom = self.state.custom_repos.contains_key(&e.meta.id);
-                        let r = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
-                        (e.meta.id.clone(), r, is_custom)
-                    })
-                    .collect();
-                self.updater.check_all_updates(repos);
-                let msg = if self.is_ko() {
-                    "최신 버전 정보를 확인하고 있습니다..."
-                } else {
-                    "Checking GitHub for latest app releases..."
+                self.upstream_check_requested = upstream;
+                let repos = self.update_repos();
+                self.updater.check_all_updates(repos, upstream);
+                let msg = match (self.is_ko(), upstream) {
+                    (true, true) => "내 깃허브와 원본 저장소의 최신 버전을 확인하고 있습니다...",
+                    (true, false) => "내 깃허브의 최신 버전 정보를 확인하고 있습니다...",
+                    (false, true) => "Checking my GitHub and the original repositories...",
+                    (false, false) => "Checking my GitHub for updates...",
                 };
                 self.toast(msg, OK);
             }
@@ -162,11 +160,17 @@ impl Launcher {
                     }
                     self.show_progress_modal = true;
                     let target_repo = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
-                    self.updater.update_app(&e.meta.id, &target_repo, &e.dir);
-                    let msg = if self.is_ko() {
-                        format!("{name} 최신 버전 다운로드 및 업데이트 진행 중...")
-                    } else {
-                        format!("Updating {name} to latest version...")
+                    // Install from wherever the pending update comes from (my GitHub by default).
+                    let source = self
+                        .updater
+                        .pending_update(&e.meta.id, e.version.as_deref())
+                        .map_or(crate::updater::UpdateSource::Mine, |(s, _)| s);
+                    self.updater.update_app(&e.meta.id, &target_repo, &e.dir, source);
+                    let msg = match (self.is_ko(), source) {
+                        (true, crate::updater::UpdateSource::Upstream) => format!("{name} 원본 저장소의 새 버전으로 업데이트 중..."),
+                        (true, _) => format!("{name} 최신 버전 다운로드 및 업데이트 진행 중..."),
+                        (false, crate::updater::UpdateSource::Upstream) => format!("Updating {name} from the original repository..."),
+                        (false, _) => format!("Updating {name} to latest version..."),
                     };
                     self.toast(msg, OK);
                 }
@@ -177,11 +181,12 @@ impl Launcher {
                     if self.runner.is_running(&e.meta.id) || self.updater.is_updating(&e.meta.id) {
                         continue;
                     }
-                    let has_update = if let (Some(cur), Some(lat)) = (&e.version, self.updater.latest_version(&e.meta.id)) {
-                        crate::updater::is_newer(&lat, cur)
-                    } else {
-                        false
-                    };
+                    // "Update all" applies the user's own releases; original-repository versions
+                    // are installed one by one from the update center.
+                    let has_update = self
+                        .updater
+                        .pending_update(&e.meta.id, e.version.as_deref())
+                        .is_some_and(|(s, _)| s == crate::updater::UpdateSource::Mine);
                     if has_update {
                         let repo = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
                         targets.push((e.meta.id.clone(), repo, e.dir.clone()));
@@ -200,7 +205,7 @@ impl Launcher {
                     self.updater.start_batch(count);
                     self.show_progress_modal = true;
                     for (id, repo, dir) in targets {
-                        self.updater.update_app(&id, &repo, &dir);
+                        self.updater.update_app(&id, &repo, &dir, crate::updater::UpdateSource::Mine);
                     }
                     let msg = if self.is_ko() {
                         format!("{count}개 프로그램 일괄 업데이트 시작...")

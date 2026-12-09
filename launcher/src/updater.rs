@@ -45,18 +45,52 @@ pub const UPDATE_SCRIPT_PS1: &str = include_str!("../../scripts/update-app.ps1")
 #[allow(dead_code)]
 pub const UPDATE_SCRIPT_SH: &str = include_str!("../../scripts/update-app.sh");
 
+/// The suite repository: its `version.json` lists the versions the user has published ("my GitHub").
+pub const SUITE_REPO: &str = "gochujangs33-dot/Craft-Studio";
+
+/// Where an update comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UpdateSource {
+    /// The user's own GitHub: the suite's `version.json`, or a repository the user linked.
+    Mine,
+    /// The app's original repository (storytold/*), newer than anything the user published.
+    Upstream,
+}
+
+/// Which update, if any, an installed app has. The user's own release always wins: an upstream
+/// release only counts when it is newer than both the installed and the user's version.
+pub fn pending_update(installed: Option<&str>, mine: Option<&str>, upstream: Option<&str>) -> Option<(UpdateSource, String)> {
+    let installed = installed?;
+    if let Some(m) = mine.filter(|m| is_newer(m, installed)) {
+        return Some((UpdateSource::Mine, m.to_string()));
+    }
+    let up = upstream.filter(|u| is_newer(u, installed) && mine.is_none_or(|m| is_newer(u, m)))?;
+    Some((UpdateSource::Upstream, up.to_string()))
+}
+
 pub struct UpdateManager {
     _exe_dir: PathBuf,
     sender: Sender<(String, bool, String)>,
     receiver: Receiver<(String, bool, String)>,
     in_progress: Arc<Mutex<HashSet<String>>>,
+    /// Versions from the user's own GitHub (suite `version.json`, suite releases, linked repos).
     latest_versions: Arc<Mutex<HashMap<String, String>>>,
+    /// Latest releases of the original repositories, filled only by a check from the update center.
+    upstream_versions: Arc<Mutex<HashMap<String, String>>>,
     custom_sources: Arc<Mutex<HashMap<String, String>>>,
     progress: Arc<Mutex<HashMap<String, (f32, String)>>>,
     last_results: Arc<Mutex<HashMap<String, (bool, String)>>>,
     total_targets: Arc<Mutex<usize>>,
     completed_count: Arc<Mutex<usize>>,
     pub is_checking: bool,
+}
+
+/// Latest release tag of `owner/repo` without its `v`, if it looks like a version.
+fn latest_release_version(repo_path: &str) -> Option<String> {
+    let rel_json = fetch_url_string(&format!("https://api.github.com/repos/{repo_path}/releases/latest"))?;
+    let rel = serde_json::from_str::<serde_json::Value>(&rel_json).ok()?;
+    let ver = rel.get("tag_name")?.as_str()?.trim_start_matches('v').to_string();
+    ver.chars().next().is_some_and(|c| c.is_ascii_digit()).then_some(ver)
 }
 
 /// Compares two version strings: returns true if `remote` is strictly newer than `local`
@@ -89,6 +123,7 @@ impl UpdateManager {
             receiver,
             in_progress: Arc::new(Mutex::new(HashSet::new())),
             latest_versions: Arc::new(Mutex::new(initial_versions)),
+            upstream_versions: Arc::new(Mutex::new(HashMap::new())),
             custom_sources: Arc::new(Mutex::new(HashMap::new())),
             progress: Arc::new(Mutex::new(HashMap::new())),
             last_results: Arc::new(Mutex::new(HashMap::new())),
@@ -110,9 +145,6 @@ impl UpdateManager {
         }
     }
 
-    pub fn custom_source(&self, app_id: &str) -> Option<String> {
-        self.custom_sources.lock().ok().and_then(|m| m.get(app_id).cloned())
-    }
 
     #[allow(dead_code)]
     pub fn last_result(&self, app_id: &str) -> Option<(bool, String)> {
@@ -253,26 +285,39 @@ impl UpdateManager {
         self.latest_versions.lock().ok().and_then(|map| map.get(app_id).cloned())
     }
 
+    /// Latest release of the app's original repository, once the update center has checked it.
+    pub fn upstream_version(&self, app_id: &str) -> Option<String> {
+        self.upstream_versions.lock().ok().and_then(|map| map.get(app_id).cloned())
+    }
+
+    /// The update the app has, if any: see [`pending_update`].
+    pub fn pending_update(&self, app_id: &str, installed: Option<&str>) -> Option<(UpdateSource, String)> {
+        pending_update(installed, self.latest_version(app_id).as_deref(), self.upstream_version(app_id).as_deref())
+    }
+
     pub fn mark_updated(&self, app_id: &str, current_ver: &str) {
         if let Ok(mut map) = self.latest_versions.lock() {
             map.insert(app_id.to_string(), current_ver.to_string());
         }
     }
 
-    /// Checks GitHub Releases & version.json for all apps in a background thread
-    pub fn check_all_updates(&mut self, repos: Vec<(String, String, bool)>) {
+    /// Checks the user's own GitHub (suite `version.json`, suite releases, linked repositories) for
+    /// all apps in a background thread. With `include_upstream` it also asks each app's original
+    /// repository for its latest release; only the update center asks for that.
+    pub fn check_all_updates(&mut self, repos: Vec<(String, String, bool)>, include_upstream: bool) {
         if self.is_checking {
             return;
         }
         self.is_checking = true;
         let latest_store = Arc::clone(&self.latest_versions);
+        let upstream_store = Arc::clone(&self.upstream_versions);
         let custom_sources = Arc::clone(&self.custom_sources);
         let tx = self.sender.clone();
         let exe_dir = self._exe_dir.clone();
 
         thread::spawn(move || {
             let mut found = 0;
-            let suite_repo = "gochujangs33-dot/Craft-Studio";
+            let suite_repo = SUITE_REPO;
             let user_reg = crate::apps::get_user_registry_path(&exe_dir);
 
             // Tier 0: Sync remote registry.json so new cards appear automatically (Immune to API rate limit)
@@ -315,7 +360,9 @@ impl UpdateManager {
                 }
             }
 
-            // Tier 2: Only check individual GitHub Releases API for custom user repositories or missing apps
+            // Tier 2: Repositories the user linked in place of the official one count as their own
+            // GitHub. An original (storytold) repository is asked only with `include_upstream`,
+            // and its answer goes to the separate upstream list, never to the user's versions.
             for (id, repo_url, is_custom) in &repos {
                 let repo_path = repo_url
                     .trim_start_matches("https://github.com/")
@@ -324,30 +371,21 @@ impl UpdateManager {
                 if repo_path.is_empty() || repo_path.eq_ignore_ascii_case(suite_repo) {
                     continue;
                 }
-                // If it's already resolved from curated version.json and not a user custom-overridden repository,
-                // skip upstream API query to prevent version desync loops with the updater script!
-                let already_resolved = latest_store.lock().map(|m| m.contains_key(id)).unwrap_or(false);
-                if already_resolved && !is_custom {
+                if !is_custom && !include_upstream {
                     continue;
                 }
-
-                let rel_url = format!("https://api.github.com/repos/{repo_path}/releases/latest");
-                if let Some(rel_json) = fetch_url_string(&rel_url) {
-                    if let Ok(rel) = serde_json::from_str::<serde_json::Value>(&rel_json) {
-                        if let Some(tag) = rel.get("tag_name").and_then(|t| t.as_str()) {
-                            let clean_ver = tag.trim_start_matches('v').to_string();
-                            if clean_ver.chars().next().map_or(false, |c| c.is_ascii_digit()) {
-                                if let Ok(mut map) = latest_store.lock() {
-                                    map.insert(id.clone(), clean_ver.clone());
-                                }
-                                if let Ok(mut sources) = custom_sources.lock() {
-                                    sources.insert(id.clone(), repo_path.to_string());
-                                }
-                                found += 1;
-                            }
-                        }
+                let Some(clean_ver) = latest_release_version(repo_path) else { continue };
+                if *is_custom {
+                    if let Ok(mut map) = latest_store.lock() {
+                        map.insert(id.clone(), clean_ver);
                     }
+                    if let Ok(mut sources) = custom_sources.lock() {
+                        sources.insert(id.clone(), repo_path.to_string());
+                    }
+                } else if let Ok(mut map) = upstream_store.lock() {
+                    map.insert(id.clone(), clean_ver);
                 }
+                found += 1;
             }
 
             // Tier 3: Check GitHub Releases latest assets if version.json yielded few results
@@ -388,8 +426,10 @@ impl UpdateManager {
         });
     }
 
-    /// Triggers an in-place replacement update for a specific app
-    pub fn update_app(&self, app_id: &str, repo_url: &str, dest_dir: &Path) -> bool {
+    /// Triggers an in-place replacement update for a specific app. `Mine` installs the version
+    /// the user published (suite `version.json`, then the linked or official repository);
+    /// `Upstream` installs the original repository's latest release and skips the suite.
+    pub fn update_app(&self, app_id: &str, repo_url: &str, dest_dir: &Path, source: UpdateSource) -> bool {
         if self.is_updating(app_id) {
             return false;
         }
@@ -440,8 +480,16 @@ impl UpdateManager {
             let _ = std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755));
         }
 
+        let source_arg = match source {
+            UpdateSource::Mine => "suite",
+            UpdateSource::Upstream => "upstream",
+        };
         #[allow(unused_variables)]
-        let target_ver = self.latest_version(&app_id).unwrap_or_default();
+        let target_ver = match source {
+            UpdateSource::Mine => self.latest_version(&app_id),
+            UpdateSource::Upstream => self.upstream_version(&app_id),
+        }
+        .unwrap_or_default();
 
         thread::spawn(move || {
             let script_str = script_path.display().to_string();
@@ -461,6 +509,8 @@ impl UpdateManager {
                     &repo_url,
                     "-DestDir",
                     &dest_str,
+                    "-Source",
+                    source_arg,
                 ])
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
@@ -473,8 +523,9 @@ impl UpdateManager {
                     &app_id,
                     &repo_url,
                     &dest_str,
-                    "gochujangs33-dot/Craft-Studio",
+                    SUITE_REPO,
                     &target_ver,
+                    source_arg,
                 ])
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
@@ -596,7 +647,44 @@ impl UpdateManager {
 
 #[cfg(test)]
 mod tests {
-    use super::is_newer;
+    use super::{is_newer, pending_update, UpdateSource};
+
+    #[test]
+    fn my_github_update_wins_over_upstream() {
+        let mine = Some((UpdateSource::Mine, "0.24.0".to_string()));
+        assert_eq!(pending_update(Some("0.23.1"), Some("0.24.0"), Some("0.24.4")), mine);
+        assert_eq!(pending_update(Some("0.23.1"), Some("0.24.0"), None), mine);
+    }
+
+    #[test]
+    fn upstream_update_only_when_newer_than_installed_and_mine() {
+        let up = Some((UpdateSource::Upstream, "0.24.4".to_string()));
+        // Nothing new on my GitHub, the original repository is ahead.
+        assert_eq!(pending_update(Some("0.23.1"), Some("0.23.1"), Some("0.24.4")), up);
+        // No entry in my version.json at all.
+        assert_eq!(pending_update(Some("0.23.1"), None, Some("0.24.4")), up);
+        // Already on the upstream version, or ahead of it.
+        assert_eq!(pending_update(Some("0.24.4"), Some("0.23.1"), Some("0.24.4")), None);
+        assert_eq!(pending_update(Some("0.25.0"), None, Some("0.24.4")), None);
+    }
+
+    #[test]
+    fn no_update_without_install_or_newer_version() {
+        assert_eq!(pending_update(None, Some("1.0.0"), Some("2.0.0")), None);
+        assert_eq!(pending_update(Some("1.0.0"), Some("1.0.0"), Some("1.0.0")), None);
+        assert_eq!(pending_update(Some("1.0.0"), None, None), None);
+    }
+
+    #[test]
+    fn upstream_source_skips_suite_in_update_scripts() {
+        let ps1 = super::UPDATE_SCRIPT_PS1;
+        assert!(ps1.contains(r#"[ValidateSet("suite", "upstream")]"#));
+        assert!(ps1.contains("if (-not $downloadUrl -and $useSuite) {"), "Tier 0 must skip version.json");
+        assert!(ps1.contains("if (-not $downloadUrl -and $SuiteRepo -and $useSuite) {"), "suite releases must be skipped");
+        let sh = super::UPDATE_SCRIPT_SH;
+        assert!(sh.contains(r#"SOURCE="${6:-suite}""#));
+        assert!(sh.contains(r#"if [ "$SOURCE" = "upstream" ]; then"#));
+    }
 
     #[test]
     fn version_comparison() {

@@ -313,12 +313,21 @@ impl Launcher {
                     let chk_lbl = if self.updater.is_checking {
                         if ko { "⏳ 최신 정보 확인 중..." } else { "⏳ Checking for updates..." }
                     } else if ko {
-                        "🔄 최신 버전 정보 새로고침"
+                        "🔄 버전 확인 (내 깃허브 + 원본 저장소)"
                     } else {
-                        "🔄 Refresh Version Info"
+                        "🔄 Check Versions (My GitHub + Original)"
                     };
                     if ui.add_enabled(!self.updater.is_checking, egui::Button::new(RichText::new(chk_lbl).font(mono(10.0_f32)))).clicked() {
-                        actions.push(Action::CheckUpdates);
+                        actions.push(Action::CheckAllSources);
+                    }
+                    let upstream_count = self.update_count(crate::updater::UpdateSource::Upstream);
+                    if upstream_count > 0 {
+                        let note = if ko {
+                            format!("원본 저장소 새 버전 {upstream_count}개 · 아래에서 개별 업데이트")
+                        } else {
+                            format!("{upstream_count} newer in original repos · update individually below")
+                        };
+                        ui.label(RichText::new(note).font(mono(10.0_f32)).color(BRAND));
                     }
                 });
 
@@ -374,16 +383,14 @@ impl Launcher {
 
                                 let latest = self.updater.latest_version(&e.meta.id);
                                 let is_updating = self.updater.is_updating(&e.meta.id);
-                                let is_from_custom = self.updater.custom_source(&e.meta.id).is_some();
+                                let pending = self.updater.pending_update(&e.meta.id, e.version.as_deref());
+                                let has_update = pending.is_some();
+                                let is_upstream = pending.as_ref().is_some_and(|(s, _)| *s == crate::updater::UpdateSource::Upstream);
+                                // My GitHub updates are yellow; original-repository versions are lavender.
+                                let tint = if is_upstream { BRAND } else { WARN };
 
-                                let has_update = if let (Some(cur), Some(lat)) = (e.version.as_deref(), latest.as_deref()) {
-                                    crate::updater::is_newer(lat, cur)
-                                } else {
-                                    false
-                                };
-
-                                let latest_str = if has_update {
-                                    latest.as_deref().unwrap_or(cur_ver)
+                                let latest_str = if let Some((_, v)) = &pending {
+                                    v.as_str()
                                 } else if let (Some(cur), Some(lat)) = (e.version.as_deref(), latest.as_deref()) {
                                     if crate::updater::is_newer(cur, lat) {
                                         cur
@@ -395,11 +402,13 @@ impl Launcher {
                                 };
 
                                 if has_update {
-                                    if is_from_custom {
-                                        ui.label(RichText::new(format!("v{latest_str} (내 깃허브)")).font(mono(10.0_f32)).strong().color(Color32::from_rgb(0x6A, 0xC4, 0xFF)));
-                                    } else {
-                                        ui.label(RichText::new(format!("v{latest_str}")).font(mono(10.5_f32)).strong().color(Color32::from_rgb(0xF5, 0xC0, 0x40)));
-                                    }
+                                    let src = match (ko, is_upstream) {
+                                        (true, true) => "원본",
+                                        (true, false) => "내 깃허브",
+                                        (false, true) => "original",
+                                        (false, false) => "my GitHub",
+                                    };
+                                    ui.label(RichText::new(format!("v{latest_str} ({src})")).font(mono(10.0_f32)).strong().color(tint));
                                 } else {
                                     ui.label(RichText::new(format!("v{latest_str}")).font(mono(10.5_f32)).color(DIM));
                                 }
@@ -407,13 +416,15 @@ impl Launcher {
                                 if is_updating {
                                     let (p, desc) = self.updater.get_progress(&e.meta.id).unwrap_or((0.15, if ko { "업데이트 중...".to_string() } else { "Updating...".to_string() }));
                                     let pct_val = (p * 100.0) as u32;
-                                    ui.label(RichText::new(format!("⏳ {pct_val}% · {desc}")).font(mono(10.0_f32)).color(Color32::from_rgb(0xF5, 0xC0, 0x40)));
+                                    ui.label(RichText::new(format!("⏳ {pct_val}% · {desc}")).font(mono(10.0_f32)).color(WARN));
                                 } else if has_update {
-                                    if is_from_custom {
-                                        ui.label(RichText::new(if ko { "⚡ 내 깃허브 새 버전" } else { "⚡ My Repo Update" }).font(mono(10.0_f32)).strong().color(Color32::from_rgb(0x6A, 0xC4, 0xFF)));
-                                    } else {
-                                        ui.label(RichText::new(if ko { "⚡ 업데이트 가능" } else { "⚡ Available" }).font(mono(10.0_f32)).strong().color(Color32::from_rgb(0xF5, 0xC0, 0x40)));
-                                    }
+                                    let status = match (ko, is_upstream) {
+                                        (true, true) => "원본 저장소 새 버전",
+                                        (true, false) => "⚡ 내 깃허브 새 버전",
+                                        (false, true) => "Newer in original repo",
+                                        (false, false) => "⚡ My GitHub update",
+                                    };
+                                    ui.label(RichText::new(status).font(mono(10.0_f32)).strong().color(tint));
                                 } else if latest.is_some() {
                                     ui.label(RichText::new(if ko { "✔ 최신 상태" } else { "✔ Up to date" }).font(mono(10.0_f32)).color(OK));
                                 } else {
@@ -427,9 +438,15 @@ impl Launcher {
                                         .fill(Color32::from_rgb(0xF5, 0xC0, 0x40));
                                     ui.add_sized(vec2(80.0_f32, 20.0_f32), pb);
                                 } else if has_update {
-                                    let btn = egui::Button::new(RichText::new(if ko { "⚡ 지금 업데이트" } else { "⚡ Update" }).font(mono(10.0_f32)).strong().color(Color32::from_rgb(0x18, 0x12, 0x05)))
-                                        .fill(Color32::from_rgb(0xF5, 0xC0, 0x40))
-                                        .stroke(Stroke::new(1.0_f32, Color32::from_rgb(0xFF, 0xD4, 0x60)));
+                                    let lbl = match (ko, is_upstream) {
+                                        (true, true) => "원본으로 업데이트",
+                                        (true, false) => "⚡ 지금 업데이트",
+                                        (false, true) => "Update from original",
+                                        (false, false) => "⚡ Update",
+                                    };
+                                    let btn = egui::Button::new(RichText::new(lbl).font(mono(10.0_f32)).strong().color(Color32::from_rgb(0x18, 0x12, 0x05)))
+                                        .fill(tint)
+                                        .stroke(Stroke::new(1.0_f32, tint));
                                     if ui.add(btn).clicked() {
                                         actions.push(Action::Update(idx));
                                     }

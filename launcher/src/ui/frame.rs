@@ -13,22 +13,40 @@ impl eframe::App for Launcher {
         for (app_id, success, msg) in self.updater.poll_events() {
             if app_id == "__check_all__" {
                 let was_manual = self.manual_check_requested;
+                let with_upstream = self.upstream_check_requested;
                 self.manual_check_requested = false;
+                self.upstream_check_requested = false;
 
                 // Dynamically reload synced registry so new cards added on GitHub appear immediately!
                 self.registry = apps::load_registry(&self.exe_dir);
                 self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
                 self.refresh_status();
 
+                // My GitHub: always announced, asking the user to update.
                 let count = self.available_update_count();
+                // Original repositories: only reported for a check started in the update center.
+                let upstream_count = if with_upstream {
+                    self.update_count(crate::updater::UpdateSource::Upstream)
+                } else {
+                    0
+                };
                 if count > 0 {
                     let alert = if self.is_ko() {
-                        format!("💡 {count}개 프로그램의 새로운 업데이트가 감지되었습니다! [🔄 업데이트]를 확인하세요.")
+                        format!("⚡ 내 깃허브에 새 업데이트 {count}개가 있습니다. 업데이트 센터에서 업데이트해주세요.")
                     } else {
-                        format!("💡 {count} update(s) detected! Check [🔄 UPDATE].")
+                        format!("⚡ {count} update(s) on my GitHub. Please update from the Update Center.")
                     };
                     self.toast(alert, Color32::from_rgb(0xF5, 0xC0, 0x40));
-                } else if was_manual {
+                }
+                if upstream_count > 0 {
+                    let note = if self.is_ko() {
+                        format!("원본 저장소에 새 버전 {upstream_count}개가 있습니다. 업데이트 센터 목록에서 확인하세요.")
+                    } else {
+                        format!("{upstream_count} newer version(s) in the original repositories. See the Update Center list.")
+                    };
+                    self.toast(note, BRAND);
+                }
+                if count == 0 && upstream_count == 0 && was_manual {
                     if success {
                         let ok_msg = if self.is_ko() {
                             "✔ 모든 프로그램이 최신 버전입니다. (확인 완료)"

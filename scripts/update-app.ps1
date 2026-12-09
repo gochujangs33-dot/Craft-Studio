@@ -11,8 +11,14 @@ param(
 
     [string]$Arch = "x64",
 
-    [string]$SuiteRepo = "gochujangs33-dot/Craft-Studio"
+    [string]$SuiteRepo = "gochujangs33-dot/Craft-Studio",
+
+    # suite: the version the user published in the suite's version.json (default).
+    # upstream: the original repository's latest release; the suite repo is not consulted.
+    [ValidateSet("suite", "upstream")]
+    [string]$Source = "suite"
 )
+$useSuite = ($Source -eq "suite")
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
@@ -77,7 +83,7 @@ $expectedBytes = 0
 $repoPath = ($RepoUrl -replace '^https://github.com/', '')
 
 # Tier 0: Direct version.json manifest lookup from raw.githubusercontent.com (Immune to API rate limits!)
-if (-not $downloadUrl) {
+if (-not $downloadUrl -and $useSuite) {
     $vjson = Get-RemoteJson "https://raw.githubusercontent.com/$SuiteRepo/main/version.json"
     if ($vjson -and $vjson.apps -and $vjson.apps.$AppId) {
         $vinfo = $vjson.apps.$AppId
@@ -129,7 +135,7 @@ if (-not $downloadUrl -and $repoPath) {
 }
 
 # Tier 2: Suite repository releases (if available)
-if (-not $downloadUrl -and $SuiteRepo) {
+if (-not $downloadUrl -and $SuiteRepo -and $useSuite) {
     $suiteRel = Get-RemoteJson "https://api.github.com/repos/$SuiteRepo/releases/latest"
     if ($suiteRel -and $suiteRel.assets) {
         $suiteAsset = $suiteRel.assets | Where-Object { 
@@ -159,7 +165,7 @@ if (-not $downloadUrl) {
         "$AppId-windows-x64.exe",
         "HOP-windows-x64.exe"
     )
-    $probeRepos = @($repoPath, $SuiteRepo) | Where-Object { $_ } | Select-Object -Unique
+    $probeRepos = @($repoPath, $(if ($useSuite) { $SuiteRepo })) | Where-Object { $_ } | Select-Object -Unique
     foreach ($r in $probeRepos) {
         foreach ($fa in $fallbackAssets) {
             $testUrl = "https://github.com/$r/releases/latest/download/$fa"
