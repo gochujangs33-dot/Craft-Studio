@@ -7,7 +7,7 @@ import zipfile
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
-ctx = ssl._create_unverified_context()
+ctx = ssl.create_default_context()
 
 ROOT_DIR = r"c:\Users\0op64\.gemini\antigravity\scratch\ArtCraft"
 DIST_APPS = os.path.join(ROOT_DIR, "dist", "apps")
@@ -18,25 +18,25 @@ os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(DIST_APPS, exist_ok=True)
 os.makedirs(LOCAL_APPS, exist_ok=True)
 
-# 17 Craft Apps with latest releases (Updated 2026-12-01 upstream)
+# 17 Craft Apps with latest releases (Updated 2026-12-13 upstream)
 APPS_TO_UPDATE = [
-    ("photocraft", "storytold/photocraft", "0.23.1", "photocraft-0.23.1-windows-x64-portable.zip"),
-    ("vectorcraft", "storytold/vectorcraft", "0.25.1", "vectorcraft-0.25.1-windows-x64-portable.zip"),
-    ("filmcraft", "storytold/filmcraft", "0.21.0", "filmcraft-0.21.0-windows-x64-portable.zip"),
+    ("photocraft", "storytold/photocraft", "0.24.6", "photocraft-0.24.6-windows-x64-portable.zip"),
+    ("vectorcraft", "storytold/vectorcraft", "0.25.3", "vectorcraft-0.25.3-windows-x64-portable.zip"),
+    ("filmcraft", "storytold/filmcraft", "0.21.1", "filmcraft-0.21.1-windows-x64-portable.zip"),
     ("lightcraft", "storytold/lightcraft", "0.22.0", "lightcraft-0.22.0-windows-x64-portable.zip"),
-    ("pdfcraft", "storytold/pdfcraft", "0.23.0", "pdfcraft-0.23.0-windows-x64-portable.zip"),
+    ("pdfcraft", "storytold/pdfcraft", "0.23.2", "pdfcraft-0.23.2-windows-x64-portable.zip"),
     ("effectcraft", "storytold/effectcraft", "0.26.0", "effectcraft-0.26.0-windows-x64-portable.zip"),
     ("designcraft", "storytold/designcraft", "0.22.0", "designcraft-0.22.0-windows-x64-portable.zip"),
-    ("wordcraft", "storytold/wordcraft", "0.19.1", "wordcraft-0.19.1-windows-x64-portable.zip"),
+    ("wordcraft", "storytold/wordcraft", "0.21.0", "wordcraft-0.21.0-windows-x64-portable.zip"),
     ("deckcraft", "storytold/deckcraft", "0.20.0", "deckcraft-0.20.0-windows-x64-portable.zip"),
     ("gridcraft", "storytold/gridcraft", "0.20.0", "gridcraft-0.20.0-windows-x64-portable.zip"),
     ("cadcraft", "storytold/cadcraft", "0.21.0", "cadcraft-0.21.0-windows-x64-portable.zip"),
-    ("solidcraft", "tangency-labs/solidcraft", "0.53.0", "solidcraft-0.53.0-windows-x64-portable.zip"),
+    ("solidcraft", "tangency-labs/solidcraft", "0.63.0", "solidcraft-0.63.0-windows-x64-portable.zip"),
     ("soundcraft", "storytold/soundcraft", "0.21.0", "soundcraft-0.21.0-windows-x64-portable.zip"),
-    ("figcraft", "storytold/figcraft", "0.19.0", "figcraft-0.19.0-windows-x64-portable.zip"),
-    ("texturecraft", "storytold/texturecraft", "0.6.1", "texturecraft-0.6.1-windows-x64-portable.zip"),
-    ("materialcraft", "storytold/materialcraft", "0.4.1", "materialcraft-0.4.1-windows-x64-portable.zip"),
-    ("craft-anything", "storytold/craft-anything", "0.6.1", "craft-anything-0.6.1-windows-x64-portable.zip"),
+    ("figcraft", "storytold/figcraft", "0.20.0", "figcraft-0.20.0-windows-x64-portable.zip"),
+    ("texturecraft", "storytold/texturecraft", "0.7.3", "texturecraft-0.7.3-windows-x64-portable.zip"),
+    ("materialcraft", "storytold/materialcraft", "0.5.0", "materialcraft-0.5.0-windows-x64-portable.zip"),
+    ("craft-anything", "storytold/craft-anything", "0.7.0", "craft-anything-0.7.0-windows-x64-portable.zip"),
 ]
 
 def download_and_extract(item):

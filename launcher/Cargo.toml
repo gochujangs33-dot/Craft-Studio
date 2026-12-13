@@ -1,6 +1,6 @@
 [package]
 name = "artcraft-studio"
-version = "1.0.11"
+version = "1.0.12"
 edition = "2021"
 description = "ArtCraft Studio - one launcher for all the open-source Craft apps"
 license = "Apache-2.0"

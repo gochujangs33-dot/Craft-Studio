@@ -6,10 +6,16 @@ REPO_URL="$2"
 DEST_DIR="$3"
 SUITE_REPO="${4:-gochujangs33-dot/Craft-Studio}"
 TARGET_VER="${5:-}"
+# suite: the version the user published in the suite's version.json (default).
+# upstream: the original repository's release; the suite repo is not consulted.
+SOURCE="${6:-suite}"
 
 if [ -z "$APP_ID" ] || [ -z "$DEST_DIR" ]; then
-    echo "Usage: update-app.sh <AppId> <RepoUrl> <DestDir> [SuiteRepo] [TargetVersion]"
+    echo "Usage: update-app.sh <AppId> <RepoUrl> <DestDir> [SuiteRepo] [TargetVersion] [suite|upstream]"
     exit 1
+fi
+if [ "$SOURCE" = "upstream" ]; then
+    SUITE_REPO=""
 fi
 
 echo "PROGRESS:5:업데이트 정보 확인 중..."
@@ -41,7 +47,10 @@ DOWNLOAD_URL=""
 LATEST_TAG="${TARGET_VER:-latest}"
 
 # Tier 0: Direct manifest version.json lookup from raw.githubusercontent.com (Immune to API rate limits!)
-VJSON=$(curl -L -s --max-time 10 -A "ArtCraftStudio-Updater" "https://raw.githubusercontent.com/${SUITE_REPO}/main/version.json" 2>/dev/null || true)
+VJSON=""
+if [ -n "$SUITE_REPO" ]; then
+    VJSON=$(curl -L -s --max-time 10 -A "ArtCraftStudio-Updater" "https://raw.githubusercontent.com/${SUITE_REPO}/main/version.json" 2>/dev/null || true)
+fi
 APP_VER=""
 if [ -n "$TARGET_VER" ]; then
     APP_VER="$TARGET_VER"
