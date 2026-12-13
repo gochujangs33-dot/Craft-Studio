@@ -35,7 +35,8 @@
         "{saves}",
         "--automation-write-root",
         "{saves}"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "vectorcraft",
@@ -63,7 +64,8 @@
         "{saves}",
         "--automation-write-root",
         "{saves}"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "filmcraft",
@@ -89,7 +91,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "lightcraft",
@@ -118,7 +121,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "pdfcraft",
@@ -141,7 +145,8 @@
         "mcp",
         "--root",
         "{saves}"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "effectcraft",
@@ -163,7 +168,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "designcraft",
@@ -187,7 +193,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "figcraft",
@@ -208,7 +215,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "texturecraft",
@@ -234,7 +242,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "materialcraft",
@@ -257,7 +266,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "wordcraft",
@@ -287,7 +297,8 @@
         "{saves}",
         "--automation-write-root",
         "{saves}"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "soundcraft",
@@ -318,7 +329,8 @@
         "{saves}",
         "--automation-write-root",
         "{saves}"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "deckcraft",
@@ -342,7 +354,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "cadcraft",
@@ -364,7 +377,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "gridcraft",
@@ -389,7 +403,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "craft-anything",
@@ -414,7 +429,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "solidcraft",
@@ -439,7 +455,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "Apache-2.0 / MIT"
     },
     {
       "id": "hop",
@@ -464,7 +481,8 @@
         "mcp",
         "--connect",
         "127.0.0.1:49165"
-      ]
+      ],
+      "license": "MIT"
     },
     {
       "id": "cutcraft",
@@ -491,7 +509,8 @@
       ],
       "mcp_args": [
         "mcp"
-      ]
+      ],
+      "license": "MIT"
     }
   ]
 }

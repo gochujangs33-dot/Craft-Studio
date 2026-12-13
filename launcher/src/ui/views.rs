@@ -615,11 +615,11 @@ impl Launcher {
                 format!("{n_apps} open-source creative and office apps. One launcher.")
             };
             let s_desc = if ko {
-                "모든 Craft 앱은 ArtCraft에 의해 순수 Rust로 작성된 100% 오픈소스(Apache-2.0) 프로그램입니다. \
-                 ArtCraft Studio는 모든 프로그램을 하나의 런처로 통합 실행하며, exe 하위 SavedFiles 폴더에 안전하게 작업 파일을 저장합니다."
+                "각 오픈소스 앱은 원저작자(storytold, tangency-labs, golbin, OpenCut-app)의 라이선스(Apache-2.0 / MIT, MIT)에 따라 원본 그대로 배포됩니다. \
+                 ArtCraft Studio 런처(Apache-2.0)는 모든 프로그램을 한곳에서 통합 실행하며, exe 하위 SavedFiles 폴더에 작업 파일을 안전하게 보관합니다."
             } else {
-                "Every Craft app is written from scratch in pure Rust by ArtCraft and released under Apache-2.0. \
-                 ArtCraft Studio bundles the official builds and launches each one from a single place, saving user files into the local exe folder."
+                "Each bundled app is redistributed unmodified under its upstream open-source license (Apache-2.0 / MIT or MIT) by its respective authors. \
+                 ArtCraft Studio (Apache-2.0) is an independent launcher that runs them from one place and keeps user files in the local SavedFiles folder."
             };
 
             ui.label(RichText::new(s_tag).size(12.0_f32).strong().color(BRAND));
@@ -679,7 +679,7 @@ impl Launcher {
                             ui.label(RichText::new(&p1).strong().color(INK));
                             ui.label(RichText::new(&p2).strong().color(hex(&e.meta.accent)));
                         });
-                        ui.label(RichText::new("Apache-2.0").font(mono(11.0_f32)).color(MUTED));
+                        ui.label(RichText::new(e.meta.license_label()).font(mono(11.0_f32)).color(MUTED));
                         ui.label(
                             RichText::new(if e.size_bytes > 0 { apps::fmt_size(e.size_bytes) } else { "—".into() })
                                 .font(mono(11.0_f32))

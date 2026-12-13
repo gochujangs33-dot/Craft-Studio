@@ -33,6 +33,8 @@ pub struct AppMeta {
     #[allow(dead_code)]
     pub website: String,
     #[serde(default)]
+    pub license: Option<String>,
+    #[serde(default)]
     pub extensions: Vec<String>,
     /// Optional explicit executable path relative to `apps/<id>/`.
     #[serde(default)]
@@ -51,6 +53,16 @@ impl AppMeta {
             n.clone()
         } else {
             format!("{}Craft", self.prefix)
+        }
+    }
+
+    pub fn license_label(&self) -> &str {
+        if let Some(ref l) = self.license {
+            return l.as_str();
+        }
+        match self.id.as_str() {
+            "hop" | "cutcraft" => "MIT",
+            _ => "Apache-2.0 / MIT",
         }
     }
 
