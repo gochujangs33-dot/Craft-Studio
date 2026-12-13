@@ -28,12 +28,27 @@ try {
     Copy-Item $srcExe $dist -Force
 }
 
-# License notices (Apache-2.0 requires shipping the license + NOTICE files)
+# License notices (Apache-2.0 / MIT require shipping LICENSE + NOTICE files)
 $lic = Join-Path $dist "LICENSES"
 New-Item -ItemType Directory -Force $lic | Out-Null
 Get-ChildItem (Join-Path $dist "apps") -Directory | ForEach-Object {
     $files = Get-ChildItem $_.FullName -File | Where-Object { $_.Name -match '^(LICENSE|NOTICE|COPYING)' }
     foreach ($f in $files) { Copy-Item $f.FullName (Join-Path $lic "$($_.Name)-$($f.Name)") -Force }
+}
+$rootLicenses = Join-Path $root "licenses"
+if (Test-Path $rootLicenses) {
+    Get-ChildItem $rootLicenses -File | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path $lic $_.Name) -Force
+    }
+    $hopLic = Join-Path $rootLicenses "hop-LICENSE"
+    $hopDir = Join-Path $dist "apps\hop"
+    if ((Test-Path $hopLic) -and (Test-Path $hopDir)) {
+        Copy-Item $hopLic (Join-Path $hopDir "LICENSE") -Force
+    }
+}
+foreach ($doc in @("LICENSE", "THIRD_PARTY_NOTICES.md")) {
+    $docPath = Join-Path $root $doc
+    if (Test-Path $docPath) { Copy-Item $docPath $dist -Force }
 }
 $distScripts = Join-Path $dist "scripts"
 New-Item -ItemType Directory -Force $distScripts | Out-Null

@@ -99,12 +99,31 @@ EOF
 # Write PkgInfo
 echo -n "APPL????" > "${CONTENTS}/PkgInfo"
 
-# Copy app assets & registries
+# Copy app assets, registries & license notices
 if [ -f "${ROOT_DIR}/registry.json" ]; then
     cp -f "${ROOT_DIR}/registry.json" "${RESOURCES_DIR}/"
 fi
 if [ -f "${ROOT_DIR}/version.json" ]; then
     cp -f "${ROOT_DIR}/version.json" "${RESOURCES_DIR}/"
+fi
+for doc in LICENSE THIRD_PARTY_NOTICES.md; do
+    if [ -f "${ROOT_DIR}/${doc}" ]; then
+        cp -f "${ROOT_DIR}/${doc}" "${RESOURCES_DIR}/"
+        cp -f "${ROOT_DIR}/${doc}" "${DIST_DIR}/"
+    fi
+done
+mkdir -p "${RESOURCES_DIR}/LICENSES"
+if [ -d "${ROOT_DIR}/licenses" ]; then
+    cp -f "${ROOT_DIR}/licenses"/* "${RESOURCES_DIR}/LICENSES/" 2>/dev/null || true
+fi
+if [ -d "${DIST_DIR}/apps" ]; then
+    for appdir in "${DIST_DIR}/apps"/*; do
+        [ -d "$appdir" ] || continue
+        appid="$(basename "$appdir")"
+        for lf in "$appdir"/LICENSE* "$appdir"/NOTICE* "$appdir"/COPYING*; do
+            [ -f "$lf" ] && cp -f "$lf" "${RESOURCES_DIR}/LICENSES/${appid}-$(basename "$lf")"
+        done
+    done
 fi
 
 # Copy macOS application icon
@@ -141,8 +160,11 @@ if command -v lipo >/dev/null 2>&1; then
     echo "==> Apple Silicon optimization complete."
 fi
 
-# Ensure Gatekeeper quarantine flag is cleared on all bundled binaries
+# Ensure Gatekeeper quarantine flag is cleared and ad-hoc sign after thinning
 xattr -cr "${APP_BUNDLE}" 2>/dev/null || true
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "${APP_BUNDLE}" 2>/dev/null || true
+fi
 
 # 3. Create Release Archives
 mkdir -p "${RELEASE_DIR}"
@@ -153,6 +175,8 @@ cd "${DIST_DIR}"
 ZIP_ITEMS=("ArtCraftStudio.app")
 [ -f "registry.json" ] && ZIP_ITEMS+=("registry.json")
 [ -f "version.json" ] && ZIP_ITEMS+=("version.json")
+[ -f "LICENSE" ] && ZIP_ITEMS+=("LICENSE")
+[ -f "THIRD_PARTY_NOTICES.md" ] && ZIP_ITEMS+=("THIRD_PARTY_NOTICES.md")
 [ -f "AI_연동_가이드.txt" ] && ZIP_ITEMS+=("AI_연동_가이드.txt")
 
 zip -r -q "${RELEASE_DIR}/ArtCraftStudio-macos-arm64.zip" "${ZIP_ITEMS[@]}"
@@ -170,6 +194,8 @@ if command -v hdiutil >/dev/null 2>&1; then
     mkdir -p "${DMG_TMP}"
     cp -R "${APP_BUNDLE}" "${DMG_TMP}/"
     ln -s /Applications "${DMG_TMP}/Applications"
+    [ -f "${ROOT_DIR}/LICENSE" ] && cp -f "${ROOT_DIR}/LICENSE" "${DMG_TMP}/"
+    [ -f "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" ] && cp -f "${ROOT_DIR}/THIRD_PARTY_NOTICES.md" "${DMG_TMP}/"
     if [ -f "${RESOURCES_DIR}/AppIcon.icns" ]; then
         cp -f "${RESOURCES_DIR}/AppIcon.icns" "${DMG_TMP}/.VolumeIcon.icns" 2>/dev/null || true
     fi

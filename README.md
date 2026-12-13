@@ -54,9 +54,25 @@
 ## 🚀 빠른 시작 가이드
 
 ### 1. 일반 사용자 실행
+
+#### Windows
 1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 최신 `ArtCraftStudio-portable-x64.zip`을 다운로드합니다.
 2. 압축을 해제한 뒤 `ArtCraftStudio.exe`를 더블 클릭하여 실행합니다.
 3. 작업한 모든 프로젝트 파일은 `SavedFiles/` 폴더에 프로그램별로 자동 보관됩니다.
+
+#### macOS (Apple Silicon)
+1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 최신 `ArtCraftStudio-macos.dmg` (또는 `ArtCraftStudio-macos-universal.zip`)를 다운로드합니다.
+2. `.dmg`를 열고 `ArtCraftStudio.app`을 `Applications` 폴더로 드래그해 설치합니다.
+3. 최초 실행 시 macOS 보안 경고가 표시되면 **시스템 설정 → 개인정보 보호 및 보안 → '확인 없이 열기'** 를 누르거나 터미널에서 `xattr -cr /Applications/ArtCraftStudio.app`을 실행합니다.
+4. 설치 후에는 런처 내 **[업데이트 센터]** 에서 DMG 재설치 없이 앱과 런처 자체를 바로 업데이트할 수 있습니다.
+
+---
+
+## 📜 오픈소스 라이선스 및 고지
+
+- **ArtCraft Studio 런처**: [Apache License 2.0](./LICENSE)
+- **포함된 19종 오픈소스 소프트웨어 라이선스·원저작자·변경 내역 고지**: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
+- ArtCraft Studio는 `storytold`, `tangency-labs`, `golbin (Edward Kim)`, `OpenCut-app`의 공식 배포판이 아닌 독립 통합 런처이며, 기본 번들에 포함된 각 앱 바이너리는 공식 릴리스 원본 그대로(Unmodified) 배포됩니다.
 
 ### 2. 개발 및 빌드 (Rust 환경)
 ```powershell
