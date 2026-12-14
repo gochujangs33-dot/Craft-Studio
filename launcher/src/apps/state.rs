@@ -21,6 +21,9 @@ pub struct State {
     /// Custom user-specified GitHub repos per app (e.g. "myusername/cutcraft")
     #[serde(default)]
     pub custom_repos: HashMap<String, String>,
+    /// App IDs uninstalled/hidden by the user; excluded from main library, updates, and file associations.
+    #[serde(default)]
+    pub disabled_apps: std::collections::HashSet<String>,
 }
 
 fn default_lang() -> String {
@@ -37,6 +40,7 @@ impl Default for State {
             language: "ko".to_string(),
             custom_saves_dir: None,
             custom_repos: HashMap::new(),
+            disabled_apps: std::collections::HashSet::new(),
         }
     }
 }

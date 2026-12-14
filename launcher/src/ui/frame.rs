@@ -122,6 +122,8 @@ impl eframe::App for Launcher {
                 if success {
                     self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
                     self.refresh_status();
+                    let active = self.active_entries();
+                    let _ = crate::assoc::register_all(&active);
                     if let Some(e) = self.entries.iter().find(|e| e.meta.id == app_id) {
                         let cur_v = e.version.clone().unwrap_or_else(|| {
                             self.updater.latest_version(&app_id).unwrap_or_default()
@@ -183,6 +185,7 @@ impl eframe::App for Launcher {
         self.settings_window(ctx, &mut actions);
         self.repo_editor_window(ctx, &mut actions);
         self.license_viewer_window(ctx, &mut actions);
+        self.uninstall_confirm_window(ctx, &mut actions);
         self.progress_modal(ctx);
         self.drop_overlay(ctx);
         self.toasts_ui(ctx);

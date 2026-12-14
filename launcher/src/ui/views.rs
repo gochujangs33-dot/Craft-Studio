@@ -11,6 +11,9 @@ impl Launcher {
         let mut v: Vec<usize> = (0..self.entries.len())
             .filter(|&i| {
                 let e = &self.entries[i];
+                if self.state.disabled_apps.contains(&e.meta.id) {
+                    return false;
+                }
                 let pass = match self.filter {
                     Filter::All => true,
                     Filter::Classic => e.meta.group == "classic",
@@ -137,10 +140,11 @@ impl Launcher {
                 ui.horizontal_centered(|ui| {
                     let (dot, _) = ui.allocate_exact_size(vec2(8.0_f32, 8.0_f32), Sense::hover());
                     ui.painter().circle_filled(dot.center(), 3.5_f32, if running > 0 { OK } else { DIM });
+                    let active_count = self.entries.iter().filter(|e| !self.state.disabled_apps.contains(&e.meta.id)).count();
                     let status_str = if ko {
-                        format!("{}개 프로그램 · 실행 중 {}", self.entries.len(), running)
+                        format!("{}개 프로그램 · 실행 중 {}", active_count, running)
                     } else {
-                        format!("{} apps · {} running", self.entries.len(), running)
+                        format!("{} apps · {} running", active_count, running)
                     };
                     ui.label(RichText::new(status_str).size(11.5_f32).color(MUTED));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -202,9 +206,17 @@ impl Launcher {
 
     pub(super) fn launcher_view(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let ko = self.is_ko();
-        let total = self.entries.len();
-        let running = self.entries.iter().filter(|e| e.status == Status::Running).count();
-        let classic = self.entries.iter().filter(|e| e.meta.group == "classic").count();
+        let total = self.entries.iter().filter(|e| !self.state.disabled_apps.contains(&e.meta.id)).count();
+        let running = self
+            .entries
+            .iter()
+            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id) && e.status == Status::Running)
+            .count();
+        let classic = self
+            .entries
+            .iter()
+            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id) && e.meta.group == "classic")
+            .count();
 
         // Page header: title + subtitle on the left, search / view / rescan on the right
         ui.horizontal(|ui| {
@@ -476,6 +488,16 @@ impl Launcher {
                         actions.push(Action::Url(repo_target));
                         ui.close_menu();
                     }
+                    ui.separator();
+                    let del_txt = if ko {
+                        format!("🗑  {} 삭제 및 업데이트 차단", e.meta.name())
+                    } else {
+                        format!("🗑  Uninstall & block {}", e.meta.name())
+                    };
+                    if ui.button(RichText::new(del_txt).color(ERR)).clicked() {
+                        actions.push(Action::RequestUninstall(i));
+                        ui.close_menu();
+                    }
                 });
             });
         });
@@ -669,22 +691,30 @@ impl Launcher {
             ui.add_space(6.0_f32);
             Frame::new().fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(R_LG).inner_margin(Margin::same(18)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                egui::Grid::new("suite_table").num_columns(5).striped(true).spacing(vec2(26.0_f32, 8.0_f32)).show(ui, |ui| {
+                egui::Grid::new("suite_table").num_columns(6).striped(true).spacing(vec2(22.0_f32, 8.0_f32)).show(ui, |ui| {
                     let h_list = if ko {
-                        ["프로그램", "라이선스 (클릭하여 보기)", "디스크 크기", "저장소 링크", ""]
+                        ["프로그램", "라이선스 (클릭하여 보기)", "디스크 크기", "저장소 링크", "", "설치 / 삭제"]
                     } else {
-                        ["App", "License (click to view)", "Size", "Source", ""]
+                        ["App", "License (click to view)", "Size", "Source", "", "Manage"]
                     };
                     for h in h_list {
                         ui.label(RichText::new(h).size(11.5_f32).strong().color(DIM));
                     }
                     ui.end_row();
                     for (idx, e) in self.entries.iter().enumerate() {
+                        let disabled = self.is_disabled(&e.meta.id);
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0_f32;
                             let (p1, p2) = e.meta.display_parts();
-                            ui.label(RichText::new(&p1).strong().color(INK));
-                            ui.label(RichText::new(&p2).strong().color(hex(&e.meta.accent)));
+                            let c1 = if disabled { DIM } else { INK };
+                            let c2 = if disabled { DIM } else { hex(&e.meta.accent) };
+                            ui.label(RichText::new(&p1).strong().color(c1));
+                            ui.label(RichText::new(&p2).strong().color(c2));
+                            if disabled {
+                                ui.add_space(6.0_f32);
+                                let badge = if ko { "(삭제됨·차단)" } else { "(Removed)" };
+                                ui.label(RichText::new(badge).size(10.5_f32).color(WARN));
+                            }
                         });
                         let lic_tip = if ko { "클릭하여 라이선스 내용 확인" } else { "Click to read license text" };
                         if link(ui, e.meta.license_label()).on_hover_text(lic_tip).clicked() {
@@ -700,6 +730,35 @@ impl Launcher {
                         );
                         if link(ui, if ko { "열기 ↗" } else { "View ↗" }).clicked() {
                             actions.push(Action::Url(e.meta.repo.clone()));
+                        }
+                        if disabled {
+                            let restore_lbl = if ko { "⬇ 다시 설치" } else { "⬇ Reinstall" };
+                            if ui
+                                .add(
+                                    egui::Button::new(RichText::new(restore_lbl).size(11.0_f32).strong().color(OK))
+                                        .fill(OK.gamma_multiply(0.12_f32))
+                                        .stroke(Stroke::new(1.0_f32, OK.gamma_multiply(0.4_f32)))
+                                        .corner_radius(R_SM),
+                                )
+                                .on_hover_text(if ko { "차단을 해제하고 다시 다운로드하여 런처에 추가" } else { "Unblock, download, and restore to launcher" })
+                                .clicked()
+                            {
+                                actions.push(Action::RestoreApp(idx));
+                            }
+                        } else {
+                            let del_lbl = if ko { "🗑 삭제" } else { "🗑 Remove" };
+                            if ui
+                                .add(
+                                    egui::Button::new(RichText::new(del_lbl).size(11.0_f32).color(ERR))
+                                        .fill(ERR.gamma_multiply(0.10_f32))
+                                        .stroke(Stroke::new(1.0_f32, ERR.gamma_multiply(0.35_f32)))
+                                        .corner_radius(R_SM),
+                                )
+                                .on_hover_text(if ko { "앱 파일을 삭제하고 런처/업데이트에서 차단 (SavedFiles 유지)" } else { "Delete app files and block updates (SavedFiles kept)" })
+                                .clicked()
+                            {
+                                actions.push(Action::RequestUninstall(idx));
+                            }
                         }
                         ui.end_row();
                     }

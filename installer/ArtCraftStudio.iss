@@ -2,7 +2,7 @@
 ; Only the launcher gets shortcuts, so users always start from the launcher screen.
 
 #define AppName "ArtCraft Studio"
-#define AppVersion "1.0.12"
+#define AppVersion "1.0.13"
 #define Dist "..\dist"
 
 [Setup]

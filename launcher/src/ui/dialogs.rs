@@ -357,6 +357,9 @@ impl Launcher {
                             ui.end_row();
 
                             for (idx, e) in self.entries.iter().enumerate() {
+                                if self.state.disabled_apps.contains(&e.meta.id) {
+                                    continue;
+                                }
                                 number_badge(ui, e.meta.order, hex(&e.meta.accent));
                                 ui.label(RichText::new(e.meta.name()).strong().color(INK));
 
@@ -669,7 +672,8 @@ impl Launcher {
                 ui.horizontal(|ui| {
                     let reg_btn = if ko { "🔗 파일 연결 등록" } else { "Register Extensions" };
                     if ui.button(reg_btn).clicked() {
-                        let (d, o) = crate::assoc::register_all(&self.entries);
+                        let active = self.active_entries();
+                        let (d, o) = crate::assoc::register_all(&active);
                         let msg = if ko {
                             format!("파일 연결 등록 완료 (기본 실행 {}개, 연결프로그램 {}개)", d, o)
                         } else {
@@ -788,6 +792,79 @@ impl Launcher {
             });
         if !open {
             self.license_modal = None;
+        }
+    }
+
+    pub(super) fn uninstall_confirm_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let Some(target_id) = self.uninstall_confirm.clone() else {
+            return;
+        };
+        let ko = self.is_ko();
+        let (name, size_str) = self
+            .entries
+            .iter()
+            .find(|e| e.meta.id == target_id)
+            .map(|e| {
+                let sz = if e.size_bytes > 0 {
+                    apps::fmt_size(e.size_bytes)
+                } else {
+                    "—".to_string()
+                };
+                (e.meta.name(), sz)
+            })
+            .unwrap_or_else(|| (target_id.clone(), "—".to_string()));
+
+        let mut open = true;
+        let title = if ko {
+            format!("🗑  {name} 삭제 및 업데이트 차단")
+        } else {
+            format!("🗑  Uninstall & Block {name}")
+        };
+        egui::Window::new(title)
+            .id(Id::new("uninstall_confirm_modal"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .fixed_size(vec2(440.0_f32, 210.0_f32))
+            .anchor(Align2::CENTER_CENTER, vec2(0.0_f32, 0.0_f32))
+            .frame(
+                Frame::window(&ctx.style())
+                    .fill(PANEL)
+                    .stroke(Stroke::new(1.0_f32, ERR.gamma_multiply(0.5_f32)))
+                    .corner_radius(R_LG)
+                    .inner_margin(Margin::same(18)),
+            )
+            .show(ctx, |ui| {
+                let body = if ko {
+                    format!(
+                        "{name} ({size_str}) 프로그램 파일을 삭제하고 런처 목록과 자동 업데이트에서 차단합니다.\n\n\
+                         • 작업 파일 폴더(SavedFiles)는 삭제되지 않고 안전하게 유지됩니다.\n\
+                         • 나중에 필요할 때 [스위트] 탭에서 '⬇ 다시 설치'로 언제든 복원할 수 있습니다."
+                    )
+                } else {
+                    format!(
+                        "Remove {name} ({size_str}) from disk and block it from the launcher and automatic updates.\n\n\
+                         • Your project files in SavedFiles are never deleted.\n\
+                         • You can reinstall and restore it anytime from the Suite tab."
+                    )
+                };
+                ui.label(RichText::new(body).size(12.5_f32).color(INK));
+                ui.add_space(16.0_f32);
+                ui.horizontal(|ui| {
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let del_btn = if ko { "삭제 및 차단" } else { "Uninstall & Block" };
+                        if primary_button(ui, del_btn, ERR, vec2(124.0_f32, 34.0_f32)).clicked() {
+                            actions.push(Action::ConfirmUninstall(target_id.clone()));
+                        }
+                        let cancel_btn = if ko { "취소" } else { "Cancel" };
+                        if secondary_button(ui, cancel_btn, vec2(76.0_f32, 34.0_f32)).clicked() {
+                            self.uninstall_confirm = None;
+                        }
+                    });
+                });
+            });
+        if !open {
+            self.uninstall_confirm = None;
         }
     }
 }

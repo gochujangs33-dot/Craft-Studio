@@ -69,6 +69,9 @@ enum Action {
     UpdateAll,
     EditRepo(String),
     ViewLicense(usize),
+    RequestUninstall(usize),
+    ConfirmUninstall(String),
+    RestoreApp(usize),
 }
 
 pub struct Launcher {
@@ -111,6 +114,8 @@ pub struct Launcher {
     pub repo_editor_input: String,
     /// `(app_name, license_label, repo_url, full_text)` for the in-app license viewer dialog.
     license_modal: Option<(String, String, String, String)>,
+    /// App ID pending user confirmation to uninstall and block from updates.
+    uninstall_confirm: Option<String>,
 }
 
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8], max_w: Option<u32>) -> Option<TextureHandle> {
@@ -190,10 +195,17 @@ impl Launcher {
             repo_editor_app: None,
             repo_editor_input: String::new(),
             license_modal: None,
+            uninstall_confirm: None,
         };
 
-        // Auto-register Windows file associations on startup if missing or moved to a new PC/folder.
-        crate::assoc::ensure_registered_for_current_path(&launcher.entries);
+        // Auto-register file associations on startup for active (non-disabled) apps only.
+        let active_entries: Vec<AppEntry> = launcher
+            .entries
+            .iter()
+            .filter(|e| !launcher.state.disabled_apps.contains(&e.meta.id))
+            .cloned()
+            .collect();
+        crate::assoc::ensure_registered_for_current_path(&active_entries);
 
         // Startup check: only the user's own GitHub. Original repositories are asked only when
         // the user checks versions in the update center.
@@ -219,6 +231,7 @@ impl Launcher {
     fn update_repos(&self) -> Vec<(String, String, bool)> {
         self.entries
             .iter()
+            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id))
             .map(|e| {
                 let is_custom = self.state.custom_repos.contains_key(&e.meta.id);
                 let r = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
@@ -237,11 +250,25 @@ impl Launcher {
         self.entries
             .iter()
             .filter(|e| {
-                self.updater
-                    .pending_update(&e.meta.id, e.version.as_deref())
-                    .is_some_and(|(s, _)| s == source)
+                !self.state.disabled_apps.contains(&e.meta.id)
+                    && self
+                        .updater
+                        .pending_update(&e.meta.id, e.version.as_deref())
+                        .is_some_and(|(s, _)| s == source)
             })
             .count()
+    }
+
+    pub(super) fn is_disabled(&self, id: &str) -> bool {
+        self.state.disabled_apps.contains(id)
+    }
+
+    pub(super) fn active_entries(&self) -> Vec<AppEntry> {
+        self.entries
+            .iter()
+            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id))
+            .cloned()
+            .collect()
     }
 
     fn is_ko(&self) -> bool {

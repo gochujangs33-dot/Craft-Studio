@@ -10,6 +10,7 @@ pub enum Status {
     Running,
 }
 
+#[derive(Clone)]
 pub struct AppEntry {
     pub meta: AppMeta,
     pub dir: PathBuf,
