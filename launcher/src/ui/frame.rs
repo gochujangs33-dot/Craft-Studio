@@ -182,6 +182,7 @@ impl eframe::App for Launcher {
         self.updates_window(ctx, &mut actions);
         self.settings_window(ctx, &mut actions);
         self.repo_editor_window(ctx, &mut actions);
+        self.license_viewer_window(ctx, &mut actions);
         self.progress_modal(ctx);
         self.drop_overlay(ctx);
         self.toasts_ui(ctx);

@@ -715,4 +715,79 @@ impl Launcher {
             });
         self.show_settings = open;
     }
+
+    pub(super) fn license_viewer_window(&mut self, ctx: &egui::Context, actions: &mut Vec<Action>) {
+        let Some((name, lic_label, repo, text)) = self.license_modal.clone() else {
+            return;
+        };
+        let ko = self.is_ko();
+        let mut open = true;
+        let title = if ko {
+            format!("📜  {name} — 오픈소스 라이선스")
+        } else {
+            format!("📜  {name} — Open-Source License")
+        };
+        egui::Window::new(title)
+            .id(Id::new("license_viewer_modal"))
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(true)
+            .default_width(660.0_f32)
+            .default_height(500.0_f32)
+            .anchor(Align2::CENTER_CENTER, vec2(0.0_f32, 0.0_f32))
+            .frame(
+                Frame::window(&ctx.style())
+                    .fill(PANEL)
+                    .stroke(Stroke::new(1.0_f32, LINE))
+                    .corner_radius(R_LG)
+                    .inner_margin(Margin::same(18)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(&name).size(15.0_f32).strong().color(INK));
+                    ui.add_space(6.0_f32);
+                    ui.label(
+                        RichText::new(&lic_label)
+                            .font(mono(11.5_f32))
+                            .strong()
+                            .color(BRAND),
+                    );
+                });
+                ui.label(RichText::new(&repo).font(mono(10.5_f32)).color(DIM));
+                ui.add_space(8.0_f32);
+                ui.separator();
+                ui.add_space(8.0_f32);
+
+                ScrollArea::vertical()
+                    .max_height(360.0_f32)
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let mut ro = text.clone();
+                        ui.add_sized(
+                            vec2(ui.available_width(), 350.0_f32),
+                            TextEdit::multiline(&mut ro)
+                                .font(mono(10.5_f32))
+                                .text_color(INK)
+                                .interactive(true),
+                        );
+                    });
+
+                ui.add_space(10.0_f32);
+                ui.horizontal(|ui| {
+                    let gh_btn = if ko { "🌐 GitHub 원본 저장소 열기" } else { "🌐 Open GitHub Repository" };
+                    if secondary_button(ui, gh_btn, vec2(0.0_f32, 32.0_f32)).clicked() {
+                        actions.push(Action::Url(repo.clone()));
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let close_btn = if ko { "닫기" } else { "Close" };
+                        if primary_button(ui, close_btn, BRAND, vec2(76.0_f32, 32.0_f32)).clicked() {
+                            self.license_modal = None;
+                        }
+                    });
+                });
+            });
+        if !open {
+            self.license_modal = None;
+        }
+    }
 }

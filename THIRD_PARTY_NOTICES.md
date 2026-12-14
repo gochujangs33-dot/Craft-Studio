@@ -32,7 +32,7 @@
 | 14 | **CADCraft** | [storytold/cadcraft](https://github.com/storytold/cadcraft) | Apache-2.0 OR MIT | 원본 그대로 (Unmodified) |
 | 15 | **GridCraft** | [storytold/gridcraft](https://github.com/storytold/gridcraft) | Apache-2.0 OR MIT | 원본 그대로 (Unmodified) |
 | 16 | **Craft Anything** | [storytold/craft-anything](https://github.com/storytold/craft-anything) | Apache-2.0 OR MIT | 원본 그대로 (Unmodified) |
-| 17 | **SolidCraft** | [tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) | Apache-2.0 OR MIT | 원본 그대로 (Unmodified) |
+| 17 | **SolidCraft** | [tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) | MIT OR Apache-2.0 + Brand (`LICENSE-BRAND`) | 원본 그대로 (Unmodified) |
 | 18 | **HOP (HopCraft)** | [golbin/hop](https://github.com/golbin/hop) — Copyright (c) 2025-2026 Edward Kim | MIT | 원본 그대로 (Unmodified) |
 | 19 | **CutCraft (OpenCut)** | [OpenCut-app/opencut-classic](https://github.com/OpenCut-app/opencut-classic) | MIT | 런처 연동용 래퍼/원본 기반 |
 

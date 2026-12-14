@@ -62,7 +62,8 @@ impl AppMeta {
         }
         match self.id.as_str() {
             "hop" | "cutcraft" => "MIT",
-            _ => "Apache-2.0 / MIT",
+            "solidcraft" => "MIT OR Apache-2.0 + Brand",
+            _ => "MIT OR Apache-2.0",
         }
     }
 

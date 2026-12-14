@@ -68,6 +68,7 @@ enum Action {
     Update(usize),
     UpdateAll,
     EditRepo(String),
+    ViewLicense(usize),
 }
 
 pub struct Launcher {
@@ -108,6 +109,8 @@ pub struct Launcher {
     self_update_rx: std::sync::mpsc::Receiver<SelfUpdateEvent>,
     pub repo_editor_app: Option<String>,
     pub repo_editor_input: String,
+    /// `(app_name, license_label, repo_url, full_text)` for the in-app license viewer dialog.
+    license_modal: Option<(String, String, String, String)>,
 }
 
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8], max_w: Option<u32>) -> Option<TextureHandle> {
@@ -186,6 +189,7 @@ impl Launcher {
             self_update_rx,
             repo_editor_app: None,
             repo_editor_input: String::new(),
+            license_modal: None,
         };
 
         // Auto-register Windows file associations on startup if missing or moved to a new PC/folder.

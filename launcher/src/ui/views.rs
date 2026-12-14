@@ -660,26 +660,36 @@ impl Launcher {
 
             let sec_title = if ko { "프로그램 및 오픈소스 라이선스" } else { "Apps & licenses" };
             section_header(ui, sec_title, self.entries.len(), ko);
+            let lic_hint = if ko {
+                "💡 각 프로그램의 라이선스를 클릭하면 상세 내용 및 라이선스 전문을 바로 확인할 수 있습니다."
+            } else {
+                "💡 Click any license below to view its details and full license text."
+            };
+            ui.label(RichText::new(lic_hint).size(12.0_f32).color(MUTED));
+            ui.add_space(6.0_f32);
             Frame::new().fill(CARD).stroke(Stroke::new(1.0_f32, LINE)).corner_radius(R_LG).inner_margin(Margin::same(18)).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 egui::Grid::new("suite_table").num_columns(5).striped(true).spacing(vec2(26.0_f32, 8.0_f32)).show(ui, |ui| {
                     let h_list = if ko {
-                        ["프로그램", "라이선스", "디스크 크기", "저장소 링크", ""]
+                        ["프로그램", "라이선스 (클릭하여 보기)", "디스크 크기", "저장소 링크", ""]
                     } else {
-                        ["App", "License", "Size", "Source", ""]
+                        ["App", "License (click to view)", "Size", "Source", ""]
                     };
                     for h in h_list {
                         ui.label(RichText::new(h).size(11.5_f32).strong().color(DIM));
                     }
                     ui.end_row();
-                    for e in &self.entries {
+                    for (idx, e) in self.entries.iter().enumerate() {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 0.0_f32;
                             let (p1, p2) = e.meta.display_parts();
                             ui.label(RichText::new(&p1).strong().color(INK));
                             ui.label(RichText::new(&p2).strong().color(hex(&e.meta.accent)));
                         });
-                        ui.label(RichText::new(e.meta.license_label()).font(mono(11.0_f32)).color(MUTED));
+                        let lic_tip = if ko { "클릭하여 라이선스 내용 확인" } else { "Click to read license text" };
+                        if link(ui, e.meta.license_label()).on_hover_text(lic_tip).clicked() {
+                            actions.push(Action::ViewLicense(idx));
+                        }
                         ui.label(
                             RichText::new(if e.size_bytes > 0 { apps::fmt_size(e.size_bytes) } else { "—".into() })
                                 .font(mono(11.0_f32))
@@ -710,6 +720,17 @@ impl Launcher {
                 let btn_apps = if ko { "📂  공식 앱 설치 폴더" } else { "📂  Official apps folder" };
                 if secondary_button(ui, btn_apps, vec2(0.0_f32, 34.0_f32)).clicked() {
                     actions.push(Action::Folder(self.apps_dir.clone()));
+                }
+
+                let btn_lic = if ko { "📜  라이선스 폴더 열기" } else { "📜  Open LICENSES folder" };
+                if secondary_button(ui, btn_lic, vec2(0.0_f32, 34.0_f32)).clicked() {
+                    let lic_dir = self.exe_dir.join("LICENSES");
+                    let target = if lic_dir.is_dir() {
+                        lic_dir
+                    } else {
+                        self.exe_dir.join("../Resources/LICENSES")
+                    };
+                    actions.push(Action::Folder(target));
                 }
             });
         });
