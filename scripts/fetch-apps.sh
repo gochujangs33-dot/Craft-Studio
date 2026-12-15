@@ -12,7 +12,10 @@ CACHE_DIR="${ROOT_DIR}/.cache/downloads_macos"
 
 mkdir -p "${APPS_DIR}" "${CACHE_DIR}"
 
-APP_IDS=$(grep -o '"id": *"[^"]*"' "${REGISTRY}" | sed -E 's/.*"([^"]+)".*/\1/')
+APP_IDS=$(python3 -c 'import json, sys
+for app in json.load(open(sys.argv[1], encoding="utf-8-sig"))["apps"]:
+    if not app.get("windows_only"):
+        print(app["id"])' "${REGISTRY}")
 
 AUTH_HEADER=()
 if [ -n "${GITHUB_TOKEN:-}" ]; then

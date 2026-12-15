@@ -5,14 +5,14 @@
 - **ArtCraft Studio (Craft-Studio) 런처 및 스크립트**: **Apache License 2.0** ([LICENSE](./LICENSE))
 - **독립 프로젝트 고지 (Non-Affiliation / Trademark Notice)**:
   - **ArtCraft Studio**는 아래 오픈소스 애플리케이션들을 한곳에서 실행·관리하기 위해 제작된 **독립 통합 런처 및 배포 번들**입니다.
-  - 본 프로젝트는 `storytold`, `tangency-labs`, `golbin (Edward Kim)`, `OpenCut-app`의 공식 제품이 아니며, 각 프로젝트의 명칭·로고·상표권은 해당 원저작자에게 귀속됩니다.
+  - 본 프로젝트는 아래 앱 제작자와 독립적으로 운영됩니다. 각 프로젝트의 명칭·로고·상표권은 해당 권리자에게 귀속됩니다.
   - 본 문서에 언급된 상용 제품명(Adobe®, Microsoft®, Autodesk®, SolidWorks®, 한컴오피스® 등)은 기능 비교를 위한 참고 표기이며 각 소유자의 등록 상표입니다.
 
 ---
 
-## 2. 포함된 오픈소스 소프트웨어 목록 (19종)
+## 2. 앱별 라이선스 목록 (Windows 21종 · macOS 20종)
 
-아래 모든 소프트웨어는 허용적(Permissive) 오픈소스 라이선스(`Apache-2.0`, `MIT`)로 배포되며, 각 원저작자의 저작권 및 라이선스 조건을 따릅니다.
+각 앱에는 아래에 표시된 원본 프로젝트의 라이선스가 적용됩니다. 기본 배포본에는 런처와 라이선스 고지가 포함됩니다. 앱은 사용자가 선택한 뒤 받습니다. 21번은 Windows 전용입니다.
 
 | # | 프로그램 | 원저작자 / 공식 저장소 | 라이선스 | 원본 변경 여부 |
 |---:|---|---|---|---|
@@ -34,7 +34,11 @@
 | 16 | **Craft Anything** | [storytold/craft-anything](https://github.com/storytold/craft-anything) | Apache-2.0 OR MIT | 원본 그대로 (Unmodified) |
 | 17 | **SolidCraft** | [tangency-labs/solidcraft](https://github.com/tangency-labs/solidcraft) | MIT OR Apache-2.0 + Brand (`LICENSE-BRAND`) | 원본 그대로 (Unmodified) |
 | 18 | **HOP (HopCraft)** | [golbin/hop](https://github.com/golbin/hop) — Copyright (c) 2025-2026 Edward Kim | MIT | 원본 그대로 (Unmodified) |
-| 19 | **CutCraft (OpenCut)** | [OpenCut-app/opencut-classic](https://github.com/OpenCut-app/opencut-classic) | MIT | 런처 연동용 래퍼/원본 기반 |
+| 19 | **CutCraft (OpenCut)** | [OpenCut-app/opencut-classic](https://github.com/OpenCut-app/opencut-classic) | MIT | OpenCut 웹 바로가기 |
+| 20 | **Subtitle Edit** | [SubtitleEdit/subtitleedit](https://github.com/SubtitleEdit/subtitleedit) — Copyright (c) 2026 Nikolaj Olsson | [MIT](./licenses/subtitleedit-LICENSE) | 공식 Windows ZIP 또는 macOS DMG |
+| 21 | **ScreenToGif** | [NickeManarin/ScreenToGif](https://github.com/NickeManarin/ScreenToGif) — Copyright © N-Tech + Nicke Manarin 2026 | [Microsoft Public License (MS-PL)](./licenses/screentogif-LICENSE.txt) | 공식 Windows x64 포터블 원본 바이너리 |
+
+런처에는 [Subtitle Edit 5.4.0의 라이선스](https://github.com/SubtitleEdit/subtitleedit/blob/v5.4.0/LICENSE)와 [ScreenToGif 2.43.2의 라이선스](https://github.com/NickeManarin/ScreenToGif/blob/2.43.2/LICENSE.txt)를 각각 `LICENSES/subtitleedit-LICENSE`, `LICENSES/screentogif-LICENSE.txt`에 수록했습니다. Subtitle Edit에 포함된 `VulkanRT-License.txt`는 해당 앱 폴더에 보존했습니다.
 
 ### 번들 폰트 라이선스
 - 각 `storytold/*` 및 `SolidCraft` 앱 폴더에는 SIL Open Font License 1.1 (`OFL-*.txt`) 폰트가 포함되어 있으며, 배포 시 해당 `OFL-*.txt` 라이선스 전문을 그대로 유지합니다.
@@ -69,17 +73,6 @@
 
 ---
 
-## 5. 설치 안내 (Windows / macOS)
+## 5. 설치 및 라이선스 확인
 
-### Windows
-1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 `ArtCraftStudio-portable-x64.zip`을 다운로드합니다.
-2. 압축을 해제하고 `ArtCraftStudio.exe`를 실행합니다. (최초 실행 시 미등록 확장자가 자동 연결됩니다.)
-
-### macOS (Apple Silicon)
-1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 `ArtCraftStudio-macos.dmg` (또는 `ArtCraftStudio-macos-universal.zip`)를 다운로드합니다.
-2. `.dmg`를 열고 `ArtCraftStudio.app`을 **`Applications`** 폴더로 드래그하여 설치합니다.
-3. 최초 실행 시 macOS 보안(Gatekeeper) 경고가 표시되면, **시스템 설정 → 개인정보 보호 및 보안 → '확인 없이 열기'** 를 누르거나 터미널에서 아래 명령을 실행합니다.
-   ```bash
-   xattr -cr /Applications/ArtCraftStudio.app
-   ```
-4. 이후 런처 내 **[업데이트 센터]** 에서 DMG 재설치 없이 앱과 런처 자체를 바로 업데이트할 수 있습니다.
+Windows용 실행 파일과 macOS 앱에는 모두 런처 및 등록된 앱의 라이선스 원문이 내장되어 있습니다. 라이선스 화면에서 설치 상태와 관계없이 각 앱의 원문과 출처를 확인할 수 있습니다. 설치 패키지에 추가 고지가 포함된 경우 해당 앱 폴더에도 원본 파일을 보관합니다.

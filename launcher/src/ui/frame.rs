@@ -117,43 +117,36 @@ impl eframe::App for Launcher {
                     }
                 }
             } else {
-                let color = if success { OK } else { ERR };
-                self.toast(msg, color);
                 if success {
                     self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
                     self.refresh_status();
-                    let active = self.active_entries();
-                    let _ = crate::assoc::register_all(&active);
-                    if let Some(e) = self.entries.iter().find(|e| e.meta.id == app_id) {
-                        let cur_v = e.version.clone().unwrap_or_else(|| {
-                            self.updater.latest_version(&app_id).unwrap_or_default()
-                        });
-                        self.updater.mark_updated(&app_id, &cur_v);
+                }
+                let installed = self.entries.iter().position(|e| e.meta.id == app_id && e.exe.is_some());
+                let (success, msg) = if success && installed.is_none() {
+                    let err = if self.is_ko() {
+                        format!("{app_id} 실행 파일을 찾지 못했습니다. 설치 폴더를 확인하고 다시 시도해주세요.")
+                    } else {
+                        format!("No executable found for {app_id}. Check the install folder and retry.")
+                    };
+                    (false, err)
+                } else {
+                    (success, msg)
+                };
+                self.toast(msg.clone(), if success { OK } else { ERR });
+                self.installs.finish(&app_id, success, &msg);
+                self.updater.finish_update(app_id.clone(), success, msg);
+                if let (true, Some(pos)) = (success, installed) {
+                    // Only an explicit reinstall can start an update for a blocked app.
+                    self.state.disabled_apps.remove(&app_id);
+                    let _ = crate::assoc::register_all(&self.active_entries());
+                    if let Some(version) = &self.entries[pos].version {
+                        self.updater.mark_updated(&app_id, version);
                     }
-                    if self.launch_after_install.as_ref().is_some_and(|(id, _)| *id == app_id) {
-                        let pending_file = self.launch_after_install.take().and_then(|(_, f)| f);
-                        if let Some(pos) = self.entries.iter().position(|e| e.meta.id == app_id) {
-                            if self.entries[pos].exe.is_some() {
-                                self.launch(ctx, pos, pending_file.as_deref());
-                            } else {
-                                // The update script succeeded but no launchable binary was found:
-                                // calling launch() here would start another install, looping forever.
-                                let name = self.entries[pos].meta.name();
-                                let msg = if self.is_ko() {
-                                    format!("{name} 설치는 끝났지만 실행 파일을 찾지 못했습니다. 앱 폴더를 확인해주세요.")
-                                } else {
-                                    format!("{name} was installed, but no executable was found. Check the app folder.")
-                                };
-                                self.toast(msg, ERR);
-                            }
-                        }
-                    }
-                } else if self.launch_after_install.as_ref().is_some_and(|(id, _)| *id == app_id) {
-                    self.launch_after_install = None;
                 }
             }
         }
 
+        self.start_queued_installs();
         if self.last_poll.elapsed() > Duration::from_millis(500) {
             self.refresh_status();
             self.last_poll = Instant::now();
@@ -179,7 +172,8 @@ impl eframe::App for Launcher {
             .frame(Frame::new().fill(BG).inner_margin(Margin { left: 28, right: 28, top: 22, bottom: 8 }))
             .show(ctx, |ui| match self.tab {
                 Tab::Launcher => self.launcher_view(ui, &mut actions),
-                Tab::Suite => self.suite_view(ui, &mut actions),
+                Tab::Available => self.catalog_view(ui, &mut actions),
+                Tab::Licenses => self.license_page(ui, &mut actions),
             });
         self.updates_window(ctx, &mut actions);
         self.settings_window(ctx, &mut actions);

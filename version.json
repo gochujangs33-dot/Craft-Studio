@@ -1,8 +1,8 @@
 {
     "suite": "ArtCraft Studio",
-    "launcher_version": "1.0.13",
+    "launcher_version": "1.0.14",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-12-14T15:00:00Z",
+    "updated_at": "2026-12-15T23:12:28Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -21,8 +21,8 @@
         },
         "lightcraft": {
             "name": "LightCraft",
-            "version": "0.22.0",
-            "asset": "lightcraft-0.22.0-windows-x64-portable.zip"
+            "version": "0.23.0",
+            "asset": "lightcraft-0.23.0-windows-x64-portable.zip"
         },
         "pdfcraft": {
             "name": "PdfCraft",
@@ -86,8 +86,8 @@
         },
         "solidcraft": {
             "name": "SolidCraft",
-            "version": "0.63.0",
-            "asset": "solidcraft-0.63.0-windows-x64-portable.zip"
+            "version": "0.65.0",
+            "asset": "solidcraft-0.65.0-windows-x64-portable.zip"
         },
         "hop": {
             "name": "HopCraft",
@@ -98,6 +98,16 @@
             "name": "CutCraft",
             "version": "0.1.0",
             "asset": "cutcraft-0.1.0-windows-x64.zip"
+        },
+        "subtitleedit": {
+            "name": "Subtitle Edit",
+            "version": "5.4.0",
+            "asset": "SubtitleEdit-Windows-x64.zip"
+        },
+        "screentogif": {
+            "name": "ScreenToGif",
+            "version": "2.43.2",
+            "asset": "ScreenToGif.2.43.2.Portable.x64.zip"
         }
     }
 }

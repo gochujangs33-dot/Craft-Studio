@@ -4,56 +4,105 @@ ArtCraft Studio - Windows Explorer Compatible Portable Zip Packager
 Creates a standard PKWARE zip archive compatible with Windows built-in zip extractor (zipfldr.dll).
 """
 
+import argparse
+import shutil
+import json
 import os
-import sys
+from pathlib import Path
+import stat
+import tempfile
 import zipfile
 import time
 
-def package_portable():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    dist_dir = os.path.join(root, "dist")
-    release_dir = os.path.join(root, "release")
-    os.makedirs(release_dir, exist_ok=True)
+ROOT = Path(__file__).resolve().parent.parent
+ROOT_FILES = {"ArtCraftStudio.exe", "registry.json", "version.json", "LICENSE",
+              "THIRD_PARTY_NOTICES.md", "AI_연동_가이드.txt"}
 
-    zip_path = os.path.join(release_dir, "ArtCraftStudio-portable-x64.zip")
-    if os.path.exists(zip_path):
-        os.remove(zip_path)
+
+def bundle_files(dist):
+    """The runnable dist tree may contain live projects, settings and old installations."""
+    registry = json.loads((dist / "registry.json").read_text(encoding="utf-8-sig"))
+    apps = {app["id"]: app for app in registry["apps"]}
+
+    def allowed(path):
+        name = path.name.casefold()
+        if (name in {"savedfiles", "custom_apps", "__pycache__", ".ds_store", "thumbs.db", "desktop.ini"}
+                or name.endswith((".log", ".old", ".tmp", ".lock", ".pyc", "craftdata"))
+                or ".old-" in name):
+            return False
+        # Do not follow symlinks or Windows junctions into user directories.
+        info = path.lstat()
+        return not (stat.S_ISLNK(info.st_mode) or
+                    getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+    for folder, dirs, files in os.walk(dist, onerror=raise_walk_error):
+        base = Path(folder)
+        if base == dist:
+            dirs[:] = [d for d in dirs if d in {"apps", "LICENSES", "scripts"}]
+            files = ROOT_FILES.intersection(files)
+        elif base == dist / "apps":
+            dirs[:] = [d for d in dirs if d in apps]
+            files = []
+        elif base.parent == dist / "apps" and "bundle_files" in apps[base.name]:
+            # Flat portable apps can create settings and personal dictionaries on first run.
+            dirs.clear()
+            required = set(apps[base.name]["bundle_files"])
+            missing = required.difference(name for name in files if allowed(base / name))
+            if missing:
+                raise FileNotFoundError(f"{base.name}: missing package files {sorted(missing)}")
+            files = required
+        dirs[:] = sorted(d for d in dirs if allowed(base / d))
+        for name in sorted(files):
+            path = base / name
+            if allowed(path):
+                yield path
+
+
+def raise_walk_error(error):
+    raise error
+
+
+def package_launcher(root=ROOT):
+    """Use an explicit allowlist so even a live, fully populated dist yields a clean first run."""
+    dist, out = root / "dist", root / "release"
+    out.mkdir(exist_ok=True)
+    archive = out / "ArtCraftStudio-portable-x64.zip"
+    with tempfile.TemporaryDirectory(dir=out) as folder:
+        staged = Path(folder)
+        exe = staged / "ArtCraftStudio.exe"
+        shutil.copyfile(dist / exe.name, exe)
+        with zipfile.ZipFile(staged / archive.name, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.write(exe, exe.name)
+            for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+                zf.write(root / name, name)
+            for license_file in sorted((root / "licenses").iterdir()):
+                if license_file.is_file() and not license_file.is_symlink():
+                    zf.write(license_file, "LICENSES/" + license_file.name)
+        exe.replace(out / exe.name)
+        (staged / archive.name).replace(archive)
+    print(f"Launcher package: {archive}")
+    return archive
+
+
+def package_portable(root=ROOT):
+    dist_dir = root / "dist"
+    release_dir = root / "release"
+    release_dir.mkdir(parents=True, exist_ok=True)
+    zip_path = release_dir / "ArtCraftStudio-full-x64.zip"
 
     print(f"Creating portable zip from {dist_dir} -> {zip_path}...")
     start_time = time.time()
 
-    # Blacklist macOS bundles and temporary junk files from Windows portable zip
-    skip_dirs = {"ArtCraftStudio.app"}
-    skip_exts = {".log", ".old", ".tmp"}
-    skip_names = {".DS_Store", "Thumbs.db", "desktop.ini"}
-
-    total_files = 0
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6, allowZip64=True) as zf:
-        for dirpath, dirnames, filenames in os.walk(dist_dir):
-            # Prune skipped dirs
-            dirnames[:] = [d for d in dirnames if d not in skip_dirs]
-
-            rel_dir = os.path.relpath(dirpath, dist_dir)
-            if rel_dir == ".":
-                rel_dir = ""
-
-            for fname in sorted(filenames):
-                if fname in skip_names or any(fname.endswith(ext) for ext in skip_exts):
-                    continue
-
-                full_path = os.path.join(dirpath, fname)
-                archive_name = os.path.normpath(os.path.join(rel_dir, fname)).replace("\\", "/")
-
-                # Ensure proper file permissions
-                zinfo = zipfile.ZipInfo.from_file(full_path, arcname=archive_name)
-                # Standard Windows/UNIX normal file attribute
-                zinfo.external_attr = 0o644 << 16
-                if fname.endswith(".exe") or fname.endswith(".cmd") or fname.endswith(".bat"):
-                    zinfo.external_attr = 0o755 << 16
-
-                with open(full_path, "rb") as src:
-                    zf.writestr(zinfo, src.read(), compress_type=zipfile.ZIP_DEFLATED)
-                total_files += 1
+    # Stream large binaries. Replace the last bundle only after the new archive closes.
+    with tempfile.TemporaryDirectory(dir=release_dir) as temp:
+        staged = Path(temp) / zip_path.name
+        with zipfile.ZipFile(staged, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for path in bundle_files(dist_dir):
+                zf.write(path, path.relative_to(dist_dir).as_posix())
+            total_files = len(zf.filelist)
+            for required in ("ArtCraftStudio.exe", "version.json", "registry.json"):
+                zf.getinfo(required)
+        staged.replace(zip_path)
 
     elapsed = time.time() - start_time
     zip_size_mb = os.path.getsize(zip_path) / (1024 * 1024)
@@ -75,5 +124,10 @@ def package_portable():
     return zip_path
 
 if __name__ == "__main__":
-    package_portable()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--full", action="store_true", help="Also package the installed apps separately")
+    args = parser.parse_args()
+    package_launcher()
+    if args.full:
+        package_portable()
 

@@ -35,7 +35,8 @@ const ICONS: &[(&str, &[u8])] = &[
 #[derive(PartialEq, Clone, Copy)]
 enum Tab {
     Launcher,
-    Suite,
+    Available,
+    Licenses,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -68,10 +69,11 @@ enum Action {
     Update(usize),
     UpdateAll,
     EditRepo(String),
-    ViewLicense(usize),
+    ViewLicense(String),
     RequestUninstall(usize),
     ConfirmUninstall(String),
-    RestoreApp(usize),
+    Install(Vec<String>),
+    StudioLicense,
 }
 
 pub struct Launcher {
@@ -97,8 +99,7 @@ pub struct Launcher {
     toasts: Vec<(String, Color32, Instant)>,
     last_poll: Instant,
     pending_files: Vec<PathBuf>,
-    /// App to start once its install finishes, plus the file the user asked it to open.
-    launch_after_install: Option<(String, Option<PathBuf>)>,
+    installs: catalog::InstallQueue,
     manual_check_requested: bool,
     /// The running check also asks the original repositories (started from the update center).
     upstream_check_requested: bool,
@@ -134,10 +135,21 @@ fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8], max_w: Option<u32
 
 impl Launcher {
     pub fn new(cc: &eframe::CreationContext<'_>, exe_dir: PathBuf, file_args: Vec<PathBuf>) -> Self {
-        apply(&cc.egui_ctx);
+        let mut launcher = Self::from_local(&cc.egui_ctx, exe_dir, file_args, State::load());
+        crate::self_update::cleanup_previous();
+        let active = launcher.active_entries();
+        if !active.is_empty() {
+            crate::assoc::ensure_registered_for_current_path(&active);
+        }
+        launcher.updater.check_all_updates(launcher.update_repos(), false);
+        launcher.check_launcher_update(false);
+        launcher
+    }
+
+    fn from_local(ctx: &egui::Context, exe_dir: PathBuf, file_args: Vec<PathBuf>, state: State) -> Self {
+        apply(ctx);
         let registry = apps::load_registry(&exe_dir);
         let apps_dir = apps::find_apps_dir(&exe_dir);
-        let state = State::load();
         let saves_dir = state
             .custom_saves_dir
             .as_deref()
@@ -148,9 +160,9 @@ impl Launcher {
         let entries = apps::scan(&registry, &apps_dir, &exe_dir, &saves_dir);
         let icons = ICONS
             .iter()
-            .filter_map(|(id, b)| load_texture(&cc.egui_ctx, id, b, None).map(|t| (id.to_string(), t)))
+            .filter_map(|(id, b)| load_texture(ctx, id, b, None).map(|t| (id.to_string(), t)))
             .collect();
-        let logo = load_texture(&cc.egui_ctx, "logo", include_bytes!("../../assets/logo-white.png"), Some(480));
+        let logo = load_texture(ctx, "logo", include_bytes!("../../assets/logo-white.png"), Some(480));
         apps::log(&format!(
             "launcher started; apps dir = {}; saves dir = {}; total apps = {}",
             apps_dir.display(),
@@ -158,7 +170,6 @@ impl Launcher {
             entries.len()
         ));
 
-        crate::self_update::cleanup_previous();
         let (self_update_tx, self_update_rx) = std::sync::mpsc::channel();
 
         let mut launcher = Self {
@@ -184,7 +195,7 @@ impl Launcher {
             toasts: Vec::new(),
             last_poll: Instant::now(),
             pending_files: file_args,
-            launch_after_install: None,
+            installs: Default::default(),
             manual_check_requested: false,
             upstream_check_requested: false,
             launcher_release: None,
@@ -198,22 +209,9 @@ impl Launcher {
             uninstall_confirm: None,
         };
 
-        // Auto-register file associations on startup for active (non-disabled) apps only.
-        let active_entries: Vec<AppEntry> = launcher
-            .entries
-            .iter()
-            .filter(|e| !launcher.state.disabled_apps.contains(&e.meta.id))
-            .cloned()
-            .collect();
-        crate::assoc::ensure_registered_for_current_path(&active_entries);
-
-        // Startup check: only the user's own GitHub. Original repositories are asked only when
-        // the user checks versions in the update center.
-        let repos = launcher.update_repos();
-        launcher.updater.check_all_updates(repos, false);
-        // The launcher itself is released on my GitHub too, so it is checked on every start.
-        launcher.check_launcher_update(false);
-
+        if launcher.installed_count() == 0 {
+            launcher.tab = Tab::Available;
+        }
         launcher
     }
 
@@ -227,11 +225,15 @@ impl Launcher {
         });
     }
 
-    /// (app id, repository to check, whether the user linked that repository) for every app.
+    // A mod's launch directory belongs to the user. Never pass it to an in-place updater.
+    fn can_update(&self, entry: &AppEntry) -> bool {
+        !entry.is_custom_mod && !entry.meta.web_app && entry.exe.is_some() && self.installed(entry)
+    }
+
     fn update_repos(&self) -> Vec<(String, String, bool)> {
         self.entries
             .iter()
-            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id))
+            .filter(|e| self.can_update(e))
             .map(|e| {
                 let is_custom = self.state.custom_repos.contains_key(&e.meta.id);
                 let r = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
@@ -250,7 +252,7 @@ impl Launcher {
         self.entries
             .iter()
             .filter(|e| {
-                !self.state.disabled_apps.contains(&e.meta.id)
+                self.can_update(e)
                     && self
                         .updater
                         .pending_update(&e.meta.id, e.version.as_deref())
@@ -266,7 +268,7 @@ impl Launcher {
     pub(super) fn active_entries(&self) -> Vec<AppEntry> {
         self.entries
             .iter()
-            .filter(|e| !self.state.disabled_apps.contains(&e.meta.id))
+            .filter(|e| self.installed(e) && e.exe.is_some())
             .cloned()
             .collect()
     }
@@ -359,6 +361,9 @@ impl Launcher {
 }
 
 mod actions;
+mod catalog;
+mod app_management;
+mod licenses;
 mod views;
 mod dialogs;
 mod overlays;

@@ -15,10 +15,10 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 /// Creates a completely silent background process with no console window popping up
 fn silent_command(program: &str) -> Command {
-    let mut cmd = Command::new(program);
     #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd
+    { let mut cmd = Command::new(program); cmd.creation_flags(CREATE_NO_WINDOW); cmd }
+    #[cfg(not(windows))]
+    Command::new(program)
 }
 
 /// Fetches response body from a URL using curl, automatically stripping UTF-8 BOM
@@ -41,9 +41,7 @@ pub(crate) fn fetch_url_string(url: &str) -> Option<String> {
     None
 }
 
-pub const UPDATE_SCRIPT_PS1: &str = include_str!("../../scripts/update-app.ps1");
-#[allow(dead_code)]
-pub const UPDATE_SCRIPT_SH: &str = include_str!("../../scripts/update-app.sh");
+mod scripts;
 
 /// The suite repository: its `version.json` lists the versions the user has published ("my GitHub").
 pub const SUITE_REPO: &str = "gochujangs33-dot/Craft-Studio";
@@ -72,16 +70,15 @@ pub struct UpdateManager {
     _exe_dir: PathBuf,
     sender: Sender<(String, bool, String)>,
     receiver: Receiver<(String, bool, String)>,
-    in_progress: Arc<Mutex<HashSet<String>>>,
+    in_progress: HashSet<String>,
     /// Versions from the user's own GitHub (suite `version.json`, suite releases, linked repos).
     latest_versions: Arc<Mutex<HashMap<String, String>>>,
     /// Latest releases of the original repositories, filled only by a check from the update center.
     upstream_versions: Arc<Mutex<HashMap<String, String>>>,
     custom_sources: Arc<Mutex<HashMap<String, String>>>,
     progress: Arc<Mutex<HashMap<String, (f32, String)>>>,
-    last_results: Arc<Mutex<HashMap<String, (bool, String)>>>,
-    total_targets: Arc<Mutex<usize>>,
-    completed_count: Arc<Mutex<usize>>,
+    last_results: HashMap<String, (bool, String)>,
+    completed_count: usize,
     pub is_checking: bool,
 }
 
@@ -121,58 +118,31 @@ impl UpdateManager {
             _exe_dir: exe_dir,
             sender,
             receiver,
-            in_progress: Arc::new(Mutex::new(HashSet::new())),
+            in_progress: HashSet::new(),
             latest_versions: Arc::new(Mutex::new(initial_versions)),
             upstream_versions: Arc::new(Mutex::new(HashMap::new())),
             custom_sources: Arc::new(Mutex::new(HashMap::new())),
             progress: Arc::new(Mutex::new(HashMap::new())),
-            last_results: Arc::new(Mutex::new(HashMap::new())),
-            total_targets: Arc::new(Mutex::new(1)),
-            completed_count: Arc::new(Mutex::new(0)),
+            last_results: HashMap::new(),
+            completed_count: 0,
             is_checking: false,
         }
     }
 
-    pub fn start_batch(&self, count: usize) {
-        if let Ok(mut t) = self.total_targets.lock() {
-            *t = count.max(1);
-        }
-        if let Ok(mut c) = self.completed_count.lock() {
-            *c = 0;
-        }
-        if let Ok(mut m) = self.last_results.lock() {
-            m.clear();
-        }
-    }
-
-
-    #[allow(dead_code)]
-    pub fn last_result(&self, app_id: &str) -> Option<(bool, String)> {
-        self.last_results.lock().ok().and_then(|m| m.get(app_id).cloned())
+    // Keep the app busy until the UI has rescanned the installation and checked the executable.
+    pub fn finish_update(&mut self, id: String, success: bool, msg: String) {
+        self.in_progress.remove(&id);
+        self.completed_count += 1;
+        self.last_results.insert(id, (success, msg));
     }
 
     pub fn overall_result(&self) -> Option<(bool, String)> {
-        if let Ok(m) = self.last_results.lock() {
-            if m.is_empty() {
-                return None;
-            }
-            if let Some((_, (false, err_msg))) = m.iter().find(|(_, (succ, _))| !*succ) {
-                return Some((false, err_msg.clone()));
-            }
-            if let Some((_, (true, msg))) = m.iter().next() {
-                return Some((true, msg.clone()));
-            }
-        }
-        None
+        self.last_results.values().min_by_key(|(success, _)| *success).cloned()
     }
 
-    pub fn clear_results(&self) {
-        if let Ok(mut m) = self.last_results.lock() {
-            m.clear();
-        }
-        if let Ok(mut c) = self.completed_count.lock() {
-            *c = 0;
-        }
+    pub fn clear_results(&mut self) {
+        self.last_results.clear();
+        self.completed_count = 0;
     }
 
     pub fn get_progress(&self, app_id: &str) -> Option<(f32, String)> {
@@ -180,8 +150,8 @@ impl UpdateManager {
     }
 
     pub fn overall_progress(&self) -> Option<(f32, String)> {
-        let total = self.total_targets.lock().ok().map(|t| *t).unwrap_or(1).max(1);
-        let completed = self.completed_count.lock().ok().map(|c| *c).unwrap_or(0);
+        let completed = self.completed_count;
+        let total = (completed + self.in_progress.len()).max(1);
 
         if let Ok(m) = self.progress.lock() {
             if m.is_empty() {
@@ -238,6 +208,17 @@ impl UpdateManager {
             }
         }
 
+        if map.is_empty() {
+            let manifest: serde_json::Value = serde_json::from_str(include_str!("../../version.json")).unwrap();
+            if let Some(apps) = manifest["apps"].as_object() {
+                for (id, app) in apps {
+                    if let Some(version) = app["version"].as_str() {
+                        map.insert(id.clone(), version.to_owned());
+                    }
+                }
+            }
+        }
+
         // Also check actual installed .version files inside apps/, Resources/apps/, and user Application Support
         #[allow(unused_mut)]
         let mut app_roots = vec![
@@ -274,11 +255,11 @@ impl UpdateManager {
     }
 
     pub fn is_updating(&self, app_id: &str) -> bool {
-        self.in_progress.lock().map(|set| set.contains(app_id)).unwrap_or(false)
+        self.in_progress.contains(app_id)
     }
 
     pub fn has_active_updates(&self) -> bool {
-        self.in_progress.lock().map(|set| !set.is_empty()).unwrap_or(false)
+        !self.in_progress.is_empty()
     }
 
     pub fn latest_version(&self, app_id: &str) -> Option<String> {
@@ -429,55 +410,27 @@ impl UpdateManager {
     /// Triggers an in-place replacement update for a specific app. `Mine` installs the version
     /// the user published (suite `version.json`, then the linked or official repository);
     /// `Upstream` installs the original repository's latest release and skips the suite.
-    pub fn update_app(&self, app_id: &str, repo_url: &str, dest_dir: &Path, source: UpdateSource) -> bool {
-        if self.is_updating(app_id) {
-            return false;
+    pub fn update_app(&mut self, app_id: &str, repo_url: &str, dest_dir: &Path, source: UpdateSource) -> bool {
+        if !self.has_active_updates() {
+            self.clear_results();
         }
-
-        // Add to in-progress set
-        if let Ok(mut set) = self.in_progress.lock() {
-            set.insert(app_id.to_string());
+        if !self.in_progress.insert(app_id.to_string()) {
+            return false;
         }
 
         let app_id = app_id.to_string();
         let repo_url = repo_url.to_string();
         let dest_dir = dest_dir.to_path_buf();
-        let in_progress = Arc::clone(&self.in_progress);
         let progress_store = Arc::clone(&self.progress);
         let latest_store = Arc::clone(&self.latest_versions);
-        let last_results = Arc::clone(&self.last_results);
-        let completed_count = Arc::clone(&self.completed_count);
         let tx = self.sender.clone();
 
         // Clear previous result for this app
-        if let Ok(mut map) = last_results.lock() {
-            map.remove(&app_id);
-        }
+        self.last_results.remove(&app_id);
 
         // Initialize progress
         if let Ok(mut map) = progress_store.lock() {
             map.insert(app_id.clone(), (0.05, "업데이트 준비 중...".to_string()));
-        }
-
-        // Ensure update script exists on disk
-        // Windows PowerShell 5.1 reads a BOM-less .ps1 in the ANSI code page (CP949 on Korean
-        // Windows), which garbles the script's Korean string literals, so prefix a UTF-8 BOM.
-        // One file per app keeps parallel "update all" runs from rewriting a script in use.
-        #[cfg(windows)]
-        let script_path = std::env::temp_dir().join(format!("artcraft_update_app_{app_id}.ps1"));
-        #[cfg(windows)]
-        let _ = std::fs::write(
-            &script_path,
-            format!("\u{feff}{}", UPDATE_SCRIPT_PS1.trim_start_matches('\u{feff}')),
-        );
-
-        #[cfg(not(windows))]
-        let script_path = std::env::temp_dir().join("artcraft_update_app.sh");
-        #[cfg(not(windows))]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = std::fs::write(&script_path, UPDATE_SCRIPT_SH);
-            let _ = std::fs::set_permissions(&script_path, std::fs::Permissions::from_mode(0o755));
         }
 
         let source_arg = match source {
@@ -492,7 +445,17 @@ impl UpdateManager {
         .unwrap_or_default();
 
         thread::spawn(move || {
-            let script_str = script_path.display().to_string();
+            let installer = match scripts::Installer::prepare() {
+                Ok(installer) => installer,
+                Err(err) => {
+                    if let Ok(mut map) = progress_store.lock() {
+                        map.remove(&app_id);
+                    }
+                    let _ = tx.send((app_id, false, err.to_string()));
+                    return;
+                }
+            };
+            let script_str = installer.path.display().to_string();
             let dest_str = dest_dir.display().to_string();
 
             #[cfg(windows)]
@@ -611,19 +574,8 @@ impl UpdateManager {
                 None => (false, format!("{app_id} 업데이트 프로세스 실행 실패")),
             };
 
-            // Count failures too, so batch progress reflects processed apps and can reach 100%.
-            if let Ok(mut c) = completed_count.lock() {
-                *c += 1;
-            }
-
-            if let Ok(mut set) = in_progress.lock() {
-                set.remove(&app_id);
-            }
             if let Ok(mut map) = progress_store.lock() {
                 map.remove(&app_id);
-            }
-            if let Ok(mut map) = last_results.lock() {
-                map.insert(app_id.clone(), (success, msg.clone()));
             }
 
             let _ = tx.send((app_id, success, msg));
@@ -648,6 +600,19 @@ impl UpdateManager {
 #[cfg(test)]
 mod tests {
     use super::{is_newer, pending_update, UpdateSource};
+
+    #[test]
+    fn batch_stays_active_until_install_validation_and_retains_errors() {
+        let mut manager = super::UpdateManager::new(crate::apps::data_dir());
+        manager.in_progress.extend(["a".to_owned(), "b".to_owned()]);
+        manager.finish_update("a".into(), false, "missing executable".into());
+        assert!(manager.is_updating("b"));
+        assert!(!manager.is_updating("a"));
+        manager.finish_update("b".into(), true, "installed".into());
+        assert!(!manager.has_active_updates());
+        assert_eq!(manager.overall_result(), Some((false, "missing executable".into())));
+        assert_eq!(manager.overall_progress().unwrap().0, 1.0);
+    }
 
     #[test]
     fn my_github_update_wins_over_upstream() {
@@ -677,11 +642,11 @@ mod tests {
 
     #[test]
     fn upstream_source_skips_suite_in_update_scripts() {
-        let ps1 = super::UPDATE_SCRIPT_PS1;
+        let ps1 = super::scripts::UPDATE_SCRIPT_PS1;
         assert!(ps1.contains(r#"[ValidateSet("suite", "upstream")]"#));
         assert!(ps1.contains("if (-not $downloadUrl -and $useSuite) {"), "Tier 0 must skip version.json");
         assert!(ps1.contains("if (-not $downloadUrl -and $SuiteRepo -and $useSuite) {"), "suite releases must be skipped");
-        let sh = super::UPDATE_SCRIPT_SH;
+        let sh = super::scripts::UPDATE_SCRIPT_SH;
         assert!(sh.contains(r#"SOURCE="${6:-suite}""#));
         assert!(sh.contains(r#"if [ "$SOURCE" = "upstream" ]; then"#));
     }
@@ -698,7 +663,7 @@ mod tests {
 
     #[test]
     fn embedded_update_script_has_no_tls_bypass() {
-        let script = super::UPDATE_SCRIPT_PS1;
+        let script = super::scripts::UPDATE_SCRIPT_PS1;
         assert!(!script.contains("curl.exe -k"));
         assert!(!script.contains("ServerCertificateValidationCallback = { $true }"));
         assert!(!script.contains("PROGRESS:$pct:"), "colon after $pct is parsed as a drive-qualified variable");

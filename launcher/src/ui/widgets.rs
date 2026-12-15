@@ -83,12 +83,12 @@ pub(super) fn nav_item(ui: &mut egui::Ui, icon: &str, label: &str, active: bool,
     let fg = if active { INK } else { lerp(MUTED, INK, t) };
     p.text(rect.left_center() + vec2(16.0_f32, 0.0_f32), Align2::LEFT_CENTER, icon, egui::FontId::proportional(15.0_f32), if active { BRAND } else { fg });
     p.text(rect.left_center() + vec2(44.0_f32, 0.0_f32), Align2::LEFT_CENTER, label, egui::FontId::proportional(13.5_f32), fg);
-    if let Some(n) = badge.filter(|n| *n > 0) {
+    if let Some(n) = badge {
         let txt = n.to_string();
         let w = 10.0_f32 + 7.0_f32 * txt.len() as f32;
         let r = Rect::from_center_size(rect.right_center() - vec2(12.0_f32 + w / 2.0_f32, 0.0_f32), vec2(w.max(20.0_f32), 18.0_f32));
-        p.rect_filled(r, 9.0_f32, WARN);
-        p.text(r.center(), Align2::CENTER_CENTER, txt, egui::FontId::proportional(11.0_f32), BG);
+        p.rect_filled(r, 9.0_f32, if active { BRAND } else { LINE_STRONG });
+        p.text(r.center(), Align2::CENTER_CENTER, txt, egui::FontId::proportional(11.0_f32), if active { BG } else { INK });
     }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }

@@ -1,6 +1,6 @@
 [package]
 name = "artcraft-studio"
-version = "1.0.13"
+version = "1.0.14"
 edition = "2021"
 description = "ArtCraft Studio - one launcher for all the open-source Craft apps"
 license = "Apache-2.0"
@@ -16,6 +16,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 getrandom = "0.2" # OS CSPRNG for the per-install control token
 rfd = "0.15"
+tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

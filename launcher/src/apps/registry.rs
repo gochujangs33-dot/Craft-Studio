@@ -12,12 +12,18 @@ pub struct Registry {
 
 #[derive(Deserialize, Clone)]
 pub struct AppMeta {
+    #[serde(deserialize_with = "deserialize_app_id")]
     pub id: String,
     pub prefix: String,
     #[serde(default)]
     pub name: Option<String>,
     pub group: String,
     pub order: u32,
+    /// This suite ships the app as a Windows-only addition.
+    #[serde(default)]
+    pub windows_only: bool,
+    #[serde(default)]
+    pub web_app: bool,
     pub tagline: String,
     #[serde(default)]
     pub tagline_ko: Option<String>,
@@ -45,6 +51,15 @@ pub struct AppMeta {
     #[allow(dead_code)]
     #[serde(default)]
     pub mcp_args: Vec<String>,
+}
+
+// IDs are used as directory names for installation, upgrades and removal.
+fn deserialize_app_id<'de, D: serde::Deserializer<'de>>(de: D) -> Result<String, D::Error> {
+    let id = String::deserialize(de)?;
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
+        return Err(serde::de::Error::custom("invalid app directory name"));
+    }
+    Ok(id)
 }
 
 impl AppMeta {
@@ -103,18 +118,8 @@ impl AppMeta {
 }
 
 /// Returns the user-writable path for cached/synced dynamic registry.json
-pub fn get_user_registry_path(exe_dir: &Path) -> PathBuf {
-    #[cfg(target_os = "macos")]
-    {
-        if let Some(home) = std::env::var_os("HOME") {
-            let p = PathBuf::from(home).join("Library/Application Support/ArtCraftStudio");
-            let _ = std::fs::create_dir_all(&p);
-            return p.join("registry.json");
-        }
-    }
-    let saves = exe_dir.join("SavedFiles");
-    let _ = std::fs::create_dir_all(&saves);
-    saves.join("registry.json")
+pub fn get_user_registry_path(_exe_dir: &Path) -> PathBuf {
+    data_dir().join("registry.json")
 }
 
 /// Loads app registry. Dynamic synchronized registry overrides embedded copy.
@@ -129,8 +134,12 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
     // 2. Check user application support directory (synced from online)
     let user_reg = get_user_registry_path(exe_dir);
     if let Ok(s) = std::fs::read_to_string(&user_reg) {
-        if let Ok(r) = serde_json::from_str::<Registry>(&s) {
-            return r;
+        if let Ok(mut r) = serde_json::from_str::<Registry>(&s) {
+            // An older online cache must not hide bundled apps or replace their metadata.
+            let mut built_in: Registry = serde_json::from_str(include_str!("../../../registry.json")).unwrap();
+            r.apps.retain(|a| !built_in.apps.iter().any(|b| b.id == a.id));
+            built_in.apps.extend(r.apps);
+            return built_in;
         }
     }
     // 3. Fallback to embedded copy

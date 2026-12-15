@@ -150,15 +150,14 @@ impl Runner {
         file: Option<&Path>,
     ) -> std::io::Result<u32> {
         #[cfg(target_os = "macos")]
-        {
-            // Remove quarantine attribute recursively so Gatekeeper won't block downloaded apps
-            let _ = Command::new("xattr").args(["-dr", "com.apple.quarantine"]).arg(exe).status();
-        }
-
-        #[cfg(target_os = "macos")]
         if exe.extension().is_some_and(|e| e.eq_ignore_ascii_case("app")) {
+            // Keep the child alive until this specific app instance exits. Without -W,
+            // open exits immediately, leaving the launcher free to remove a running app.
             let mut cmd = Command::new("open");
-            cmd.arg("-n").arg(exe);
+            cmd.args(["-n", "-W"]).arg(exe);
+            if save_dir.is_dir() {
+                cmd.current_dir(save_dir);
+            }
             let mut subargs = Vec::new();
             let control_port = instance_control_port(id);
             if let Some(port) = control_port {

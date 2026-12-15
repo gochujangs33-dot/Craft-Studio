@@ -19,14 +19,16 @@ $cacheDir = Join-Path $root ".cache\downloads"
 $vjsonPath = Join-Path $root "version.json"
 New-Item -ItemType Directory -Force $appsDir, $cacheDir | Out-Null
 
+Import-Module (Join-Path $PSScriptRoot "WindowsPackages.psm1") -Force
 $updatedVersions = @{}
+$updatedAssets = @{}
 
-foreach ($app in $registry.apps) {
-    $id   = $app.id
+foreach ($entry in $registry.apps) {
+    $id   = $entry.id
     if ($App -and $id -ne $App) { continue }
     $dest = Join-Path $appsDir $id
 
-    $repo = ($app.repo -replace '^https://github.com/', '')
+    $repo = ($entry.repo -replace '^https://github.com/', '')
     
     # 1. Direct redirect inspection (Bypasses GitHub API rate limits completely)
     $latestTag = ""
@@ -56,6 +58,20 @@ foreach ($app in $registry.apps) {
 
     $verFile = Join-Path $dest ".version"
     $currentVer = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() } else { "" }
+
+    # Reuse the launcher's exact GUI asset selection and release digest verification.
+    if (Get-ArtCraftPortableName $id $latestTag $Arch) {
+        if (-not $Force -and $currentVer -eq $latestTag -and (Test-Path -LiteralPath (Join-Path $dest $entry.exe))) {
+            Write-Host "[skip] $id is already at latest v$latestTag"
+        } else {
+            & (Join-Path $PSScriptRoot "update-app.ps1") -AppId $id -RepoUrl $entry.repo -DestDir $dest -Arch $Arch -Source upstream
+            if ($LASTEXITCODE -ne 0) { throw "Failed to install $id" }
+        }
+        $installed = (Get-Content -LiteralPath $verFile -Raw).Trim()
+        $updatedVersions[$id] = $installed
+        $updatedAssets[$id] = Get-ArtCraftPortableName $id $installed $Arch
+        continue
+    }
 
     if ((Test-Path $dest) -and ($currentVer -eq $latestTag) -and -not $Force) {
         Write-Host "[skip] $id is already at latest v$latestTag" -ForegroundColor DarkGray
@@ -139,10 +155,16 @@ if (Test-Path $vjsonPath) {
         foreach ($prop in $vjson.apps.PSObject.Properties) {
             if ($updatedVersions.ContainsKey($prop.Name)) {
                 $prop.Value.version = $updatedVersions[$prop.Name]
-                $prop.Value.asset = "$($prop.Name)-$($updatedVersions[$prop.Name])-windows-x64-portable.zip"
+                if ($updatedAssets.ContainsKey($prop.Name)) {
+                    $prop.Value.asset = $updatedAssets[$prop.Name]
+                } elseif ($prop.Name -eq "hop") {
+                    $prop.Value.asset = "HOP-windows-$Arch.exe"
+                } else {
+                    $prop.Value.asset = "$($prop.Name)-$($updatedVersions[$prop.Name])-windows-$Arch-portable.zip"
+                }
             }
         }
-        $vjson | ConvertTo-Json -Depth 5 | Set-Content $vjsonPath -Encoding UTF8
+        [IO.File]::WriteAllText($vjsonPath, ($vjson | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
         Write-Host "[ ok ] Updated version.json" -ForegroundColor Green
     } catch {}
 }

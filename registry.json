@@ -486,13 +486,14 @@
     },
     {
       "id": "cutcraft",
+      "web_app": true,
       "prefix": "Cut",
       "group": "new",
       "order": 19,
-      "tagline": "Fast timeline cut editing, shorts and video creation",
-      "tagline_ko": "빠른 타임라인 컷 편집, 쇼츠/릴스 제작 및 비디오 에디터",
-      "desc_ko": "CapCut 대체 무료 오픈소스 비디오 에디터 CutCraft(OpenCut)입니다.\n• 직관적인 타임라인 영상 컷 편집, 자막, 트랜지션 전환 효과 지원\n• 유튜브 쇼츠, 인스타그램 릴스, 틱톡 숏폼 영상 제작에 최적화\n• 클라우드 전송 없는 100% 로컬 개인정보 보호 및 워터마크 없는 무제한 내보내기",
-      "desc_en": "Open-source replacement for CapCut® based on OpenCut.\n• Fast timeline video cut editing, subtitles, and transition effects\n• Optimized for vertical short-form video creation (Shorts, Reels, TikTok)\n• 100% local processing with zero tracking, no watermarks, and free exports",
+      "tagline": "Open the OpenCut video editor in your browser",
+      "tagline_ko": "브라우저로 여는 OpenCut 영상 편집기",
+      "desc_ko": "웹 앱 바로가기를 추가합니다. 사용할 때 인터넷 연결이 필요합니다.",
+      "desc_en": "Adds a web shortcut. An internet connection is required.",
       "like": "Like CapCut® (OpenCut)",
       "like_ko": "CapCut 대체 (OpenCut)",
       "accent": "#00E5FF",
@@ -511,6 +512,50 @@
         "mcp"
       ],
       "license": "MIT"
+    },
+    {
+      "id": "subtitleedit",
+      "prefix": "Subtitle",
+      "name": "Subtitle Edit",
+      "group": "new",
+      "order": 20,
+      "tagline": "Create subtitles and sync them with audio",
+      "tagline_ko": "영상 자막 제작과 오디오 싱크 조정",
+      "desc_ko": "영상을 보면서 자막을 작성하고 오디오 파형에 맞춰 표시 시간을 조정합니다. SRT, ASS, SSA, WebVTT 자막을 편집하고 변환할 수 있습니다.",
+      "desc_en": "Write captions alongside video, adjust timing against the audio waveform and convert between SRT, ASS, SSA and WebVTT.",
+      "like": "Subtitle editor",
+      "like_ko": "자막 편집기",
+      "accent": "#59B8F7",
+      "repo": "https://github.com/SubtitleEdit/subtitleedit",
+      "website": "https://subtitleedit.github.io/subtitleedit/",
+      "exe": "SubtitleEdit.exe",
+      "bundle_files": [
+        "SubtitleEdit.exe", "av_libglesv2.dll", "libHarfBuzzSharp.dll", "libmpv-2.dll",
+        "libSkiaSharp.dll", "vulkan-1.dll", "VulkanRT-License.txt", "LICENSE", ".version"
+      ],
+      "extensions": ["srt", "ass", "ssa", "vtt"],
+      "license": "MIT"
+    },
+    {
+      "id": "screentogif",
+      "prefix": "Screen",
+      "name": "ScreenToGif",
+      "group": "new",
+      "order": 21,
+      "windows_only": true,
+      "tagline": "Record a screen region and edit animated GIFs",
+      "tagline_ko": "화면 녹화 및 프레임별 GIF 편집",
+      "desc_ko": "화면에서 선택한 영역을 녹화하고 필요한 프레임만 남겨 GIF로 저장합니다. 웹캠과 스케치 보드 녹화도 지원합니다.",
+      "desc_en": "Record a region of the screen, a webcam or a sketchboard. Trim frames and export an animated GIF.",
+      "like": "Screen recorder",
+      "like_ko": "화면 녹화기",
+      "accent": "#64D4A2",
+      "repo": "https://github.com/NickeManarin/ScreenToGif",
+      "website": "https://www.screentogif.com/",
+      "exe": "ScreenToGif.exe",
+      "bundle_files": ["ScreenToGif.exe", "LICENSE.txt", ".version"],
+      "extensions": ["stg"],
+      "license": "MS-PL"
     }
   ]
 }

@@ -1,8 +1,8 @@
-; Inno Setup script: installs the launcher + all Craft apps as ONE program.
+; Inno Setup script: installs the launcher only.
 ; Only the launcher gets shortcuts, so users always start from the launcher screen.
 
 #define AppName "ArtCraft Studio"
-#define AppVersion "1.0.13"
+#define AppVersion "1.0.14"
 #define Dist "..\dist"
 
 [Setup]
@@ -10,7 +10,8 @@ AppId={{6F1E2C1A-3D0B-4C59-9A0B-1C2D3E4F5A6B}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher=ArtCraft Studio (bundling storytold/* Craft apps)
-DefaultDirName={autopf}\ArtCraftStudio
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\ArtCraftStudio
 DefaultGroupName={#AppName}
 OutputBaseFilename=ArtCraftStudio-Setup-x64
 SetupIconFile=..\launcher\assets\app.ico
@@ -27,7 +28,8 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "{#Dist}\ArtCraftStudio.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Dist}\apps\*"; DestDir: "{app}\apps"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#Dist}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Dist}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Dist}\LICENSES\*"; DestDir: "{app}\LICENSES"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist
 
 [Icons]

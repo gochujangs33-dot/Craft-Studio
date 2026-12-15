@@ -44,6 +44,7 @@ pub fn focus_process(pids: &[u32]) -> bool {
 }
 
 #[cfg(not(windows))]
+#[allow(dead_code)]
 pub fn focus_process(_pids: &[u32]) -> bool {
     false
 }
@@ -51,6 +52,7 @@ pub fn focus_process(_pids: &[u32]) -> bool {
 /// True when an executable file stem belongs to the Craft app named `app_name`
 /// (e.g. "PhotoCraft" matches `photocraft`, `PhotoCraft-desktop`; "HopCraft" matches `HOP`,
 /// `hop-desktop`; "Craft Anything" matches `craft-anything`). CLI / helper binaries never match.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn exe_stem_matches_app(stem: &str, app_name: &str) -> bool {
     let norm = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
     let stem = norm(stem);
@@ -71,6 +73,7 @@ pub fn exe_stem_matches_app(stem: &str, app_name: &str) -> bool {
 /// File stem of the executable running as `pid`, if it can be queried.
 #[cfg(windows)]
 #[allow(unsafe_code)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn process_exe_stem(pid: u32) -> Option<String> {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{
@@ -94,11 +97,13 @@ pub fn process_exe_stem(pid: u32) -> Option<String> {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn process_exe_stem(_pid: u32) -> Option<String> {
     None
 }
 
 /// True when process `pid` runs the executable of the Craft app named `app_name`.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn process_matches_app(pid: u32, app_name: &str) -> bool {
     process_exe_stem(pid).is_some_and(|stem| exe_stem_matches_app(&stem, app_name))
 }
@@ -107,6 +112,7 @@ pub fn process_matches_app(pid: u32, app_name: &str) -> bool {
 /// Matches windows of processes the launcher started (`pids`) or of the app's own executable.
 #[cfg(windows)]
 #[allow(unsafe_code)]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn get_app_window_info(pids: &[u32], app_name: &str) -> Option<(isize, [f32; 4])> {
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, POINT, RECT};
     use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
@@ -213,6 +219,7 @@ pub fn get_app_window_rect(pids: &[u32], app_name: &str) -> Option<[f32; 4]> {
 }
 
 #[cfg(not(windows))]
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn get_app_window_info(_pids: &[u32], _app_name: &str) -> Option<(isize, [f32; 4])> {
     None
 }
