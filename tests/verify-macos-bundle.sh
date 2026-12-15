@@ -29,7 +29,7 @@ for bundle in "$app" "$tmp/unzipped/ArtCraftStudio.app"; do
     test -s "$bundle/Contents/Resources/LICENSES/photocraft-LICENSE-MIT"
     test -s "$bundle/Contents/Resources/LICENSES/screentogif-LICENSE.txt"
 done
-lipo -verify_arch arm64 x86_64 "$binary"
+lipo "$binary" -verify_arch arm64 x86_64
 export HOME="$tmp/test-home"
 mkdir -p "$HOME/Documents"
 log="$HOME/Library/Application Support/ArtCraftStudio/logs/launcher.log"

@@ -41,4 +41,12 @@ foreach ($pair in @(@($new, $old), @($old, $new), @($null, $new), @($new, $null)
         throw "Inconsistent version or package name"
     }
 }
-Write-Host "Windows package selection and manifest precedence passed"
+if (-not (Test-ArtCraftWindowsExecutable (Get-Process -Id $PID).Path)) { throw "Valid Windows executable rejected" }
+if (Test-ArtCraftWindowsExecutable (Join-Path $root "registry.json")) { throw "Invalid executable accepted" }
+$empty = [IO.Path]::GetTempFileName()
+try {
+    if (Test-ArtCraftWindowsExecutable $empty) { throw "Empty executable accepted" }
+} finally {
+    Remove-Item -LiteralPath $empty
+}
+Write-Host "Windows package selection, manifest precedence and integrity checks passed"

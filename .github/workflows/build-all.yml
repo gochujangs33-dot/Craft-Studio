@@ -54,7 +54,7 @@ jobs:
 
   build-macos:
     name: Build macOS Universal (.app & .dmg)
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -110,7 +110,7 @@ jobs:
 
   verify-macos:
     name: Verify macOS tests & updater
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

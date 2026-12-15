@@ -31,4 +31,31 @@ function Select-ArtCraftManifestEntry($Bundled, $Remote) {
     return $Bundled
 }
 
-Export-ModuleMember -Function Get-ArtCraftPortableName, Select-ArtCraftWindowsAsset, Select-ArtCraftManifestEntry
+# Reject empty or truncated executables before changing the live installation.
+function Test-ArtCraftWindowsExecutable([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
+    try {
+        $stream = $reader.BaseStream
+        if ($stream.Length -lt 64 -or $reader.ReadUInt16() -ne 0x5a4d) { return $false }
+        $stream.Position = 60
+        $offset = $reader.ReadInt32()
+        if ($offset -lt 64 -or $offset -gt $stream.Length - 24) { return $false }
+        $stream.Position = $offset
+        if ($reader.ReadUInt32() -ne 0x4550) { return $false }
+        $stream.Position = $offset + 6
+        $sections = $reader.ReadUInt16()
+        $stream.Position = $offset + 20
+        $table = $offset + 24 + $reader.ReadUInt16()
+        if ($sections -lt 1 -or $table + 40 * $sections -gt $stream.Length) { return $false }
+        for ($index = 0; $index -lt $sections; $index++) {
+            $stream.Position = $table + 40 * $index + 16
+            $length = [long]$reader.ReadUInt32()
+            $start = [long]$reader.ReadUInt32()
+            if ($start + $length -gt $stream.Length) { return $false }
+        }
+        return $true
+    } finally { $reader.Dispose() }
+}
+
+Export-ModuleMember -Function Get-ArtCraftPortableName, Select-ArtCraftWindowsAsset, Select-ArtCraftManifestEntry, Test-ArtCraftWindowsExecutable

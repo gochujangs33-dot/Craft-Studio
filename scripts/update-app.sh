@@ -157,9 +157,17 @@ elif echo "$DOWNLOAD_URL" | grep -qi '\.dmg$'; then
     [ "$copied" = 1 ] || exit 3
 fi
 
-if [ "$(uname -s)" = Darwin ] && [ -z "$(find "$EXTRACT_DIR" -type d -name '*.app' -print -quit)" ]; then
-    echo "No macOS app found in the downloaded package." >&2
-    exit 3
+if [ "$(uname -s)" = Darwin ]; then
+    # A directory named *.app is insufficient. Verify its actual entry point before replacement.
+    bundle=$(find "$EXTRACT_DIR" -type d -name '*.app' -prune -print | head -n 1)
+    [ -n "$bundle" ] || { echo "No macOS app in package." >&2; exit 3; }
+    executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist") || exit 3
+    case "$executable" in ""|*/*) echo "Invalid app executable name." >&2; exit 3 ;; esac
+    binary="$bundle/Contents/MacOS/$executable"
+    if [ ! -s "$binary" ] || [ ! -x "$binary" ] || ! lipo "$binary" -verify_arch "$M_ARCH"; then
+        echo "Missing or incompatible macOS executable for $M_ARCH." >&2
+        exit 3
+    fi
 fi
 
 echo "PROGRESS:90:기존 앱 안전 백업 중..."

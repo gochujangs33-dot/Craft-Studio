@@ -320,8 +320,8 @@ if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
     $sourceDir = $items[0].FullName
 }
 
-if (-not (Test-Path -LiteralPath (Join-Path $sourceDir "$AppId.exe") -PathType Leaf)) {
-    throw "Missing $AppId.exe in downloaded package"
+if (-not (Test-ArtCraftWindowsExecutable (Join-Path $sourceDir "$AppId.exe"))) {
+    throw "Missing or incomplete $AppId.exe in downloaded package"
 }
 Write-Output "PROGRESS:88:교체 준비 중..."
 # Running copies of the app are never killed (that would discard unsaved work, including
