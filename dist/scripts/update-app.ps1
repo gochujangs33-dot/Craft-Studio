@@ -79,24 +79,29 @@ $downloadUrl = ""
 $latestTag = "latest"
 $zipName = ""
 $expectedBytes = 0
+$expectedDigest = ""
 
 $repoPath = ($RepoUrl -replace '^https://github.com/', '')
+Import-Module (Join-Path $PSScriptRoot "WindowsPackages.psm1") -Force
 
 # Tier 0: Direct version.json manifest lookup from raw.githubusercontent.com (Immune to API rate limits!)
 if (-not $downloadUrl -and $useSuite) {
     $vjson = Get-RemoteJson "https://raw.githubusercontent.com/$SuiteRepo/main/version.json"
-    if ($vjson -and $vjson.apps -and $vjson.apps.$AppId) {
-        $vinfo = $vjson.apps.$AppId
+    $bundled = $null
+    $manifestPath = Join-Path $PSScriptRoot "version.json"
+    if (Test-Path -LiteralPath $manifestPath) {
+        $bundled = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+    $vinfo = Select-ArtCraftManifestEntry $bundled.apps.$AppId $vjson.apps.$AppId
+    if ($vinfo.version -and $vinfo.asset) {
         $tagCandidate = $vinfo.version
         $assetCandidate = $vinfo.asset
         
         $candUrls = @(
             "https://github.com/$repoPath/releases/download/v$tagCandidate/$assetCandidate",
             "https://github.com/$repoPath/releases/download/$tagCandidate/$assetCandidate",
-            "https://github.com/$repoPath/releases/latest/download/$assetCandidate",
             "https://github.com/$SuiteRepo/releases/download/v$tagCandidate/$assetCandidate",
-            "https://github.com/$SuiteRepo/releases/download/$tagCandidate/$assetCandidate",
-            "https://github.com/$SuiteRepo/releases/latest/download/$assetCandidate"
+            "https://github.com/$SuiteRepo/releases/download/$tagCandidate/$assetCandidate"
         )
         foreach ($u in $candUrls) {
             if (Test-RemoteAsset $u) {
@@ -115,21 +120,16 @@ if (-not $downloadUrl -and $repoPath) {
     $rel = Get-RemoteJson "https://api.github.com/repos/$repoPath/releases/latest"
     if ($rel -and $rel.assets) {
         $latestTag = ($rel.tag_name -replace '^v', '')
-        $asset = $rel.assets | Where-Object { $_.name -like "*-windows-$Arch-portable.zip" } | Select-Object -First 1
-        if (-not $asset) {
-            $asset = $rel.assets | Where-Object { $_.name -like "*windows*.zip" } | Select-Object -First 1
-        }
-        if (-not $asset) {
-            $asset = $rel.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
-        }
-        if (-not $asset) {
-            $asset = $rel.assets | Where-Object { $_.name -like "*windows*$Arch*.exe" -or $_.name -like "*windows*.exe" -or $_.name -like "*.exe" } | Select-Object -First 1
+        $asset = Select-ArtCraftWindowsAsset $rel.assets $AppId $latestTag $Arch
+        if ($vinfo.version -and ($latestTag -as [version]) -lt ($vinfo.version -as [version])) {
+            throw "Release $latestTag is older than the requested version $($vinfo.version)"
         }
         if ($asset) {
             Write-Output "PROGRESS:15:저장소 릴리스 패키지 발견: $($asset.name) (v$latestTag)"
             $downloadUrl = $asset.browser_download_url
             $zipName = $asset.name
             $expectedBytes = if ($asset.size) { [int64]$asset.size } else { 0 }
+            $expectedDigest = $asset.digest
         }
     }
 }
@@ -147,6 +147,7 @@ if (-not $downloadUrl -and $SuiteRepo -and $useSuite) {
             $downloadUrl = $suiteAsset.browser_download_url
             $zipName = $suiteAsset.name
             $expectedBytes = if ($suiteAsset.size) { [int64]$suiteAsset.size } else { 0 }
+            $expectedDigest = $suiteAsset.digest
             if ($suiteAsset.name -match "$AppId-([0-9\.]+)") {
                 $latestTag = $matches[1]
             } else {
@@ -162,8 +163,7 @@ if (-not $downloadUrl) {
         "$AppId-windows-$Arch-portable.zip",
         "$AppId-windows-x64-portable.zip",
         "$AppId-windows.zip",
-        "$AppId-windows-x64.exe",
-        "HOP-windows-x64.exe"
+        "$AppId-windows-x64.exe"
     )
     $probeRepos = @($repoPath, $(if ($useSuite) { $SuiteRepo })) | Where-Object { $_ } | Select-Object -Unique
     foreach ($r in $probeRepos) {
@@ -181,12 +181,6 @@ if (-not $downloadUrl) {
 }
 
 if (-not $downloadUrl) {
-    # If a valid local executable already exists in DestDir, safely keep it without failing
-    $existingExe = Get-ChildItem -Path $DestDir -Filter "*.exe" -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($existingExe) {
-        Write-Output "PROGRESS:100:로컬 최신 프로그램(v$latestTag)이 이미 설치되어 있습니다."
-        exit 0
-    }
     [Console]::Error.WriteLine("GitHub에서 $AppId 릴리스 패키지 다운로드 URL을 찾을 수 없습니다.")
     exit 2
 }
@@ -278,6 +272,20 @@ if ($foundLocal) {
     }
 }
 
+if ($expectedBytes -gt 0 -and (Get-Item -LiteralPath $zipPath).Length -ne $expectedBytes) {
+    throw "Incomplete download for $AppId"
+}
+if ($expectedDigest -like "sha256:*") {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $stream = [System.IO.File]::OpenRead($zipPath)
+    try {
+        $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "")
+        if ("sha256:$hash" -ne $expectedDigest) { throw "SHA256 mismatch for $AppId" }
+    } finally {
+        $stream.Dispose()
+        $sha.Dispose()
+    }
+}
 Write-Output "PROGRESS:80:프로그램 패키지 준비 중..."
 $extractDir = Join-Path $tempDir "extracted"
 New-Item -ItemType Directory -Force $extractDir | Out-Null
@@ -290,14 +298,19 @@ if ($zipPath -match '\.exe$') {
             Remove-Item (Join-Path $extractDir "uninstall.exe") -Force -ErrorAction SilentlyContinue
         }
         $realExe = Get-ChildItem -Path $extractDir -Filter "*.exe" | Where-Object { $_.Name -notmatch 'uninst|setup|crash|update' } | Select-Object -First 1
-        if ($realExe) {
+        if ($installProc.ExitCode -ne 0 -or -not $realExe) {
+            throw "Could not extract $AppId"
+        }
+        if ($realExe.Name -ne "$AppId.exe") {
             Copy-Item $realExe.FullName (Join-Path $extractDir "$AppId.exe") -Force
         }
     } else {
         Copy-Item $zipPath (Join-Path $extractDir "$AppId.exe") -Force
     }
 } else {
-    Expand-Archive $zipPath -DestinationPath $extractDir -Force
+    # Use the overload shared by Windows PowerShell 5.1 and PowerShell 7.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
 }
 
 # Flatten if single subfolder exists inside zip
@@ -307,6 +320,9 @@ if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
     $sourceDir = $items[0].FullName
 }
 
+if (-not (Test-ArtCraftWindowsExecutable (Join-Path $sourceDir "$AppId.exe"))) {
+    throw "Missing or incomplete $AppId.exe in downloaded package"
+}
 Write-Output "PROGRESS:88:교체 준비 중..."
 # Running copies of the app are never killed (that would discard unsaved work, including
 # instances started outside the launcher). A file locked by a running process is renamed

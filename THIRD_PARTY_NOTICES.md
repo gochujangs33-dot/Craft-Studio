@@ -38,7 +38,7 @@
 | 20 | **Subtitle Edit** | [SubtitleEdit/subtitleedit](https://github.com/SubtitleEdit/subtitleedit) — Copyright (c) 2026 Nikolaj Olsson | [MIT](./licenses/subtitleedit-LICENSE) | 공식 Windows ZIP 또는 macOS DMG |
 | 21 | **ScreenToGif** | [NickeManarin/ScreenToGif](https://github.com/NickeManarin/ScreenToGif) — Copyright © N-Tech + Nicke Manarin 2026 | [Microsoft Public License (MS-PL)](./licenses/screentogif-LICENSE.txt) | 공식 Windows x64 포터블 원본 바이너리 |
 
-런처에는 [Subtitle Edit 5.4.0의 라이선스](https://github.com/SubtitleEdit/subtitleedit/blob/v5.4.0/LICENSE)와 [ScreenToGif 2.43.2의 라이선스](https://github.com/NickeManarin/ScreenToGif/blob/2.43.2/LICENSE.txt)를 각각 `LICENSES/subtitleedit-LICENSE`, `LICENSES/screentogif-LICENSE.txt`에 수록했습니다. Subtitle Edit에 포함된 `VulkanRT-License.txt`는 해당 앱 폴더에 보존했습니다.
+런처에는 [Subtitle Edit 5.5.0의 라이선스](https://github.com/SubtitleEdit/subtitleedit/blob/v5.5.0/LICENSE)와 [ScreenToGif 2.43.2의 라이선스](https://github.com/NickeManarin/ScreenToGif/blob/2.43.2/LICENSE.txt)를 각각 `LICENSES/subtitleedit-LICENSE`, `LICENSES/screentogif-LICENSE.txt`에 수록했습니다. Subtitle Edit에 포함된 `VulkanRT-License.txt`는 해당 앱 폴더에 보존했습니다.
 
 ### 번들 폰트 라이선스
 - 각 `storytold/*` 및 `SolidCraft` 앱 폴더에는 SIL Open Font License 1.1 (`OFL-*.txt`) 폰트가 포함되어 있으며, 배포 시 해당 `OFL-*.txt` 라이선스 전문을 그대로 유지합니다.

@@ -109,7 +109,7 @@ jobs:
       - run: bash tests/verify-macos-bundle.sh release
 
   verify-selected-updates:
-    name: Test five stable apps on ${{ matrix.os }}
+    name: Test stable app updates on ${{ matrix.os }}
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/verify-artcraft-1.0.14'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
@@ -123,8 +123,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Install and launch the five verified universal DMGs
-        run: bash tests/verify-five-macos.sh
+      - name: Install and launch the verified Mac packages
+        run: bash tests/verify-app-updates-macos.sh
 
   verify-macos:
     name: Verify macOS tests & updater

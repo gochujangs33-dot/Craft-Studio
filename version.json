@@ -2,7 +2,7 @@
     "suite": "ArtCraft Studio",
     "launcher_version": "1.0.14",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-12-18T05:34:29Z",
+    "updated_at": "2026-12-20T00:05:12Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -86,8 +86,8 @@
         },
         "solidcraft": {
             "name": "SolidCraft",
-            "version": "0.67.1",
-            "asset": "solidcraft-0.67.1-windows-x64-portable.zip"
+            "version": "0.68.0",
+            "asset": "solidcraft-0.68.0-windows-x64-portable.zip"
         },
         "hop": {
             "name": "HopCraft",
@@ -101,7 +101,7 @@
         },
         "subtitleedit": {
             "name": "Subtitle Edit",
-            "version": "5.4.0",
+            "version": "5.5.0",
             "asset": "SubtitleEdit-Windows-x64.zip"
         },
         "screentogif": {

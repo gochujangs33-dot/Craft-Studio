@@ -1,5 +1,5 @@
 #!/bin/bash
-# Verification-branch smoke test for the five stable releases from 2026-12-18.
+# Verification-branch smoke test for pinned stable releases on Apple Silicon and Intel.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
@@ -40,11 +40,18 @@ verify_app() {
     app="$(find "$dir" -type d -name '*.app' -prune -print | head -n 1)"
     actual="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
     echo "$id bundle=$app version=$actual target=$version"
-    test "${actual#v}" = "$version"
+    case "${actual#v}" in
+        "$version"|"$version.0") ;;
+        *) return 1 ;;
+    esac
     codesign --verify --deep "$app"
     exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
     binary="$app/Contents/MacOS/$exe"
-    lipo "$binary" -verify_arch arm64 x86_64
+    if [ "$id" = subtitleedit ]; then
+        lipo "$binary" -verify_arch "$(uname -m)"
+    else
+        lipo "$binary" -verify_arch arm64 x86_64
+    fi
     log="$work/$id.log"
     (cd "$work/SavedFiles/$id" && exec "$binary") > "$log" 2>&1 &
     pid=$!
@@ -55,6 +62,11 @@ verify_app() {
         return 1
     fi
     kill "$pid"
+    for _ in {1..10}; do
+        if ! kill -0 "$pid" 2>/dev/null; then break; fi
+        sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid"; fi
     wait "$pid" || true
     pid=""
     test "$(cat "$dir/user-setting.txt")" = keep
@@ -62,7 +74,8 @@ verify_app() {
     echo "PASS $id $version $(uname -m) digest, install, bundle, signature, startup and data retention"
 }
 failures=0
-while read -r app_id tag sha; do
+while read -r app_id tag sha intel_sha; do
+    if [ "$(uname -m)" = x86_64 ] && [ -n "$intel_sha" ]; then sha="$intel_sha"; fi
     echo "Checking $app_id $tag"
     set +e
     (set -e; verify_app "$app_id" "$tag" "$sha")
@@ -77,6 +90,7 @@ vectorcraft 0.26.0 45f16c11365922be0c412cbf7203aec4b8730dd5a0d0d83664ed3ad3bd7e4
 figcraft 0.21.0 54dc8c49ae2e1231790d39db819ff59cfec293ee71fae25098b61b2ff1ee4fd4
 texturecraft 0.7.4 309d3b10693441b1326622ec7f601cc07033f6289f37d53e859be1930bbf53ea
 cadcraft 0.22.1 eeea2d3e6ca219570e6656661748d8bea122ac07d62076bd07cc61c76c0ca2bf
-solidcraft 0.67.1 247cd8d93d2fe7767bde77f3383824bc58d62d86a6e91833860ed66047451a63
+solidcraft 0.68.0 2f1fdf4069708cfd3f762c99edf88488d906ff494452a3d6393a0741c091562b
+subtitleedit 5.5.0 68c354334181602b7ce191345de2e758978e005465b0d69ebf5a8fb17aafe912 8663e5b4ae5a8d28b125bc30de7dfc654bacc521e3be743d6ea423e9d19fa8dd
 RELEASES
 test "$failures" -eq 0

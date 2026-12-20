@@ -1,14 +1,14 @@
 # Craft-Studio (ArtCraft Studio)
 
-> **19종 무료 오픈소스 크리에이티브 & 오피스 프로그램 통합 런처 및 자동 업데이트 관리자**  
+> **무료 오픈소스 크리에이티브 & 오피스 프로그램 통합 런처 및 업데이트 관리자 (Windows 21종 · macOS 20종)**
 > GitHub Repository: [https://github.com/gochujangs33-dot/Craft-Studio](https://github.com/gochujangs33-dot/Craft-Studio)
 
 ---
 
 ## 🌟 주요 기능 및 아키텍처
 
-1. **단 하나의 런처로 19종 오픈소스 스위트 완전 통합**
-   - 사진, 벡터, 영상, 오디오, 3D/CAD, 전자출판, 오피스, UI/UX 등 19종의 순수 Rust 기반 고성능 프로그램을 하나의 런처에서 원클릭으로 실행합니다.
+1. **하나의 런처에서 앱 실행**
+   - 사진, 벡터, 영상, 오디오, 3D/CAD, 전자출판, 오피스, UI/UX 앱을 한곳에서 실행합니다. 처음에는 런처만 받습니다. 앱은 미설치 앱 목록에서 필요할 때 설치합니다.
 2. **3M 스타일 '동일 위치 대체(In-place Replace)' 업데이트 지원**
    - 왼쪽 사이드바의 **[업데이트 센터]** 에서 통합 업데이트 관리자를 열 수 있습니다. 새 업데이트 개수가 배지로 표시됩니다.
    - 새 릴리스가 발견되면 별도의 설치 마법사 없이 기존 설치 폴더에 실행 파일 및 라이브러리를 **그대로 덮어쓰기 대체**합니다.
@@ -22,10 +22,14 @@
    - 윈도우 맑은 고딕(`malgun.ttf`) 폰트 엔진 내장으로 깨끗한 한글 렌더링을 제공하며, 사이드바 하단의 한국어/English 토글로 즉시 언어를 전환할 수 있습니다.
 6. **오픈소스 커스텀 모드 지원 (`custom_apps/`)**
    - 사용자가 직접 코드를 수정한 프로그램은 `<exe_dir>/custom_apps/<id>/<id>.exe`에 넣으면 런처가 보라색 `[MOD]` 태그를 달고 우선 실행합니다.
+   - 수정본이 감지된 앱은 업데이트 대상에서 제외합니다. 공식 버전으로 돌아가려면 수정본을 다른 위치로 옮긴 후 다시 스캔하세요.
+7. **앱 삭제 및 재설치**
+   - 설치된 앱 카드의 메뉴에서 앱을 삭제하고 업데이트를 차단할 수 있습니다. 작업 폴더와 수정본은 보존됩니다.
+   - 삭제한 앱은 미설치 앱 목록에서 직접 선택해 복원할 수 있습니다. 모두 받기에서는 제외됩니다.
 
 ---
 
-## 📁 19종 프로그램 구성표
+## 📁 프로그램 구성표 (Windows 21종 · macOS 20종)
 
 | # | 프로그램 | 주요 기능 | 상용 대체 툴 | 지원 포맷 |
 |:---:|:---|:---|:---|:---|
@@ -47,7 +51,9 @@
 | **16** | **Craft Anything** | 리버스 엔지니어링 및 AI 클린룸 개발 어시스턴트 | 리버스 엔지니어링 & AI 어시스턴트 | `.craft`, `.bin`, `.exe` |
 | **17** | **SolidCraft** | 파라메트릭 3D CAD 및 솔리드 모델링 | SolidWorks® / Fusion 360® | `.solidcraft`, `.step`, `.stp`, `.stl`, `.obj` |
 | **18** | **HopCraft** | HWP/HWPX 한글 문서 열람, 편집 및 PDF 변환 | 한컴오피스 한글(HWP) | `.hwp`, `.hwpx` |
-| **19** | **CutCraft** | 빠른 타임라인 컷 편집, 쇼츠/릴스 제작 및 비디오 에디터 | CapCut (OpenCut) | `.mp4`, `.mov`, `.webm`, `.m4v`, `.mkv` |
+| **19** | **CutCraft** | OpenCut 웹 앱 바로가기 | — | 인터넷 연결 필요 |
+| **20** | [Subtitle Edit](https://github.com/SubtitleEdit/subtitleedit) | 자막 작성·싱크 조절·형식 변환 | — | `.srt`, `.ass`, `.ssa`, `.vtt` |
+| **21** | [ScreenToGif](https://github.com/NickeManarin/ScreenToGif) | 화면 녹화·프레임 편집·GIF 내보내기 (Windows 전용) | — | `.stg` |
 
 ---
 
@@ -56,34 +62,59 @@
 ### 1. 일반 사용자 실행
 
 #### Windows
-1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 최신 `ArtCraftStudio-portable-x64.zip`을 다운로드합니다.
-2. 압축을 해제한 뒤 `ArtCraftStudio.exe`를 더블 클릭하여 실행합니다.
-3. 작업한 모든 프로젝트 파일은 `SavedFiles/` 폴더에 프로그램별로 자동 보관됩니다.
+[GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 `ArtCraftStudio.exe`를 내려받아 쓰기 가능한 폴더에 넣고 실행합니다. `ArtCraftStudio-portable-x64.zip`은 같은 런처와 고지 문서를 담은 파일입니다.
 
-#### macOS (Apple Silicon)
-1. [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 최신 `ArtCraftStudio-macos.dmg` (또는 `ArtCraftStudio-macos-universal.zip`)를 다운로드합니다.
-2. `.dmg`를 열고 `ArtCraftStudio.app`을 `Applications` 폴더로 드래그해 설치합니다.
-3. 최초 실행 시 macOS 보안 경고가 표시되면 **시스템 설정 → 개인정보 보호 및 보안 → '확인 없이 열기'** 를 누르거나 터미널에서 `xattr -cr /Applications/ArtCraftStudio.app`을 실행합니다.
-4. 설치 후에는 런처 내 **[업데이트 센터]** 에서 DMG 재설치 없이 앱과 런처 자체를 바로 업데이트할 수 있습니다.
+#### macOS (Apple Silicon / Intel)
+`ArtCraftStudio-macos.dmg` 또는 `ArtCraftStudio-macos-universal.zip`에서 `ArtCraftStudio.app`을 응용 프로그램 폴더로 옮깁니다. 새 앱은 `~/Library/Application Support/ArtCraftStudio/apps/`에 설치되며, 기본 작업 폴더는 `~/Documents/ArtCraftStudio/SavedFiles/`입니다.
+
+#### 앱 선택과 실행
+1. 처음 실행하면 **미설치 앱**이 열립니다. 이름이나 확장자로 검색한 뒤 체크박스로 원하는 앱을 고르고 **선택 받기**를 누릅니다. 한 앱만 받으려면 그 행의 **받기**를 누르세요.
+2. **모두 받기**는 검색어와 관계없이 이 플랫폼에서 사용할 수 있는 미설치 앱을 선택합니다. 기존 설치, 진행 중인 항목, 명시적으로 삭제한 앱은 건너뜁니다. 두 개씩 설치하며 실패한 앱은 개별 재시도할 수 있습니다.
+3. 설치가 끝난 앱은 **설치된 앱**으로 이동합니다. 앱이 있는 상태로 다시 시작하면 이 화면이 열립니다. CutCraft는 선택 시 OpenCut 웹 바로가기를 추가합니다.
+4. **라이선스**에서 런처와 21개 앱의 원문, 고지, 원본 저장소를 확인할 수 있습니다. Windows 전용 앱도 Mac의 라이선스 목록에 표시됩니다.
 
 ---
 
 ## 📜 오픈소스 라이선스 및 고지
 
 - **ArtCraft Studio 런처**: [Apache License 2.0](./LICENSE)
-- **포함된 19종 오픈소스 소프트웨어 라이선스·원저작자·변경 내역 고지**: [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)
-- ArtCraft Studio는 `storytold`, `tangency-labs`, `golbin (Edward Kim)`, `OpenCut-app`의 공식 배포판이 아닌 독립 통합 런처이며, 기본 번들에 포함된 각 앱 바이너리는 공식 릴리스 원본 그대로(Unmodified) 배포됩니다.
+- [포함된 앱의 라이선스와 원저작자 고지](./THIRD_PARTY_NOTICES.md)
+- ArtCraft Studio는 독립 통합 런처입니다. 라이선스 탭에서 앱별 라이선스 전문과 원본 저장소를 확인할 수 있습니다.
 
 ### 2. 개발 및 빌드 (Rust 환경)
 ```powershell
 # 1. 런처 빌드 및 dist 번들 조립
 powershell -ExecutionPolicy Bypass -File .\scripts\build-all.ps1
 
-# 2. 독립형 포터블 ZIP 패키징
-powershell -ExecutionPolicy Bypass -File .\scripts\package.ps1
+# 2. 독립형 포터블 ZIP 패키징 (Python 3)
+python .\scripts\package.py
 
-# 3. GitHub 릴리스 배포용 파일 준비 (release/upload_assets)
+# 3. GitHub 릴리스 배포용 파일 준비 (release/launcher-assets)
 powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release-assets.ps1
+```
+
+전체 번들이 별도로 필요하면 `python scripts/package.py --full`로 `ArtCraftStudio-full-x64.zip`도 생성할 수 있습니다. macOS에서는 두 Rust 대상(`aarch64-apple-darwin`과 `x86_64-apple-darwin`)을 설치하고 `bash scripts/build-macos.sh`를 실행합니다.
+
+포터블 ZIP은 `dist/SavedFiles`, `dist/custom_apps`, 앱의 `*CraftData` 설정 폴더와 이전 업데이트 백업을 제외합니다. 사용자 지정 저장 위치는 배포용 앱 폴더 밖에 두세요. 패키징 테스트는 `python -B -m unittest discover -s tests`로 실행합니다.
+
+### 앱 연동 모듈
+
+| 작업 | 수정할 파일 |
+|---|---|
+| 앱 이름, 설명, 실행 파일, 연결 확장자, Windows 전용 여부 | [registry.json](./registry.json) |
+| 배포 버전과 다운로드 파일명 | [version.json](./version.json) |
+| Windows용 포터블 파일 선택 | [WindowsPackages.psm1](./scripts/WindowsPackages.psm1) |
+| 런처가 업데이트에 사용할 임시 스크립트와 모듈 준비 | [updater/scripts.rs](./launcher/src/updater/scripts.rs) |
+| 설치 목록, 선택, 다운로드 대기열 | [ui/catalog.rs](./launcher/src/ui/catalog.rs) |
+| 앱 삭제, 차단, 재설치 | [ui/app_management.rs](./launcher/src/ui/app_management.rs) |
+| 라이선스 원문 검색 및 화면 표시 | [ui/licenses.rs](./launcher/src/ui/licenses.rs) |
+
+설치 폴더에 사용자 설정을 기록하는 포터블 앱은 `registry.json`의 `bundle_files`에 배포할 파일만 나열합니다. 새 버전의 ZIP 구성이 바뀌면 이 목록과 [라이선스 고지](./THIRD_PARTY_NOTICES.md)를 함께 확인하세요.
+
+```powershell
+# 로컬 파일로 Windows 배포 파일 선택 규칙과 런처 모듈 검증
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_windows_packages.ps1
+cargo test --locked --manifest-path launcher/Cargo.toml
 ```
 
 ---
@@ -91,4 +122,4 @@ powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release-assets.ps1
 ## 🤖 AI 에이전트(Claude Code, Codex) 작업 안내
 
 * 본 프로젝트는 Claude Code 및 Codex 등의 AI 에이전트가 완벽하게 연속 작업할 수 있도록 설계되었습니다.
-* 세부 아키텍처 규칙, 불변 조건, 모듈 맵 및 확장 방법은 **[CLAUDE.md](file:///c:/Users/0op64/.gemini/antigravity/scratch/ArtCraft/CLAUDE.md)** 및 **[AGENTS.md](file:///c:/Users/0op64/.gemini/antigravity/scratch/ArtCraft/AGENTS.md)**에 표준화되어 있습니다.
+* 세부 아키텍처 규칙, 불변 조건, 모듈 맵 및 확장 방법은 **[CLAUDE.md](./CLAUDE.md)** 및 **[AGENTS.md](./AGENTS.md)**에 표준화되어 있습니다.

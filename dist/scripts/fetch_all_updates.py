@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ctx = ssl.create_default_context()
 
-ROOT_DIR = r"c:\Users\0op64\.gemini\antigravity\scratch\ArtCraft"
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST_APPS = os.path.join(ROOT_DIR, "dist", "apps")
 LOCAL_APPS = os.path.join(ROOT_DIR, "apps")
 CACHE_DIR = os.path.join(ROOT_DIR, ".cache", "downloads")
@@ -18,26 +18,20 @@ os.makedirs(CACHE_DIR, exist_ok=True)
 os.makedirs(DIST_APPS, exist_ok=True)
 os.makedirs(LOCAL_APPS, exist_ok=True)
 
-# 17 Craft Apps with latest releases (Updated 2026-12-13 upstream)
-APPS_TO_UPDATE = [
-    ("photocraft", "storytold/photocraft", "0.24.6", "photocraft-0.24.6-windows-x64-portable.zip"),
-    ("vectorcraft", "storytold/vectorcraft", "0.25.3", "vectorcraft-0.25.3-windows-x64-portable.zip"),
-    ("filmcraft", "storytold/filmcraft", "0.21.1", "filmcraft-0.21.1-windows-x64-portable.zip"),
-    ("lightcraft", "storytold/lightcraft", "0.22.0", "lightcraft-0.22.0-windows-x64-portable.zip"),
-    ("pdfcraft", "storytold/pdfcraft", "0.23.2", "pdfcraft-0.23.2-windows-x64-portable.zip"),
-    ("effectcraft", "storytold/effectcraft", "0.26.0", "effectcraft-0.26.0-windows-x64-portable.zip"),
-    ("designcraft", "storytold/designcraft", "0.22.0", "designcraft-0.22.0-windows-x64-portable.zip"),
-    ("wordcraft", "storytold/wordcraft", "0.21.0", "wordcraft-0.21.0-windows-x64-portable.zip"),
-    ("deckcraft", "storytold/deckcraft", "0.20.0", "deckcraft-0.20.0-windows-x64-portable.zip"),
-    ("gridcraft", "storytold/gridcraft", "0.20.0", "gridcraft-0.20.0-windows-x64-portable.zip"),
-    ("cadcraft", "storytold/cadcraft", "0.21.0", "cadcraft-0.21.0-windows-x64-portable.zip"),
-    ("solidcraft", "tangency-labs/solidcraft", "0.63.0", "solidcraft-0.63.0-windows-x64-portable.zip"),
-    ("soundcraft", "storytold/soundcraft", "0.21.0", "soundcraft-0.21.0-windows-x64-portable.zip"),
-    ("figcraft", "storytold/figcraft", "0.20.0", "figcraft-0.20.0-windows-x64-portable.zip"),
-    ("texturecraft", "storytold/texturecraft", "0.7.3", "texturecraft-0.7.3-windows-x64-portable.zip"),
-    ("materialcraft", "storytold/materialcraft", "0.5.0", "materialcraft-0.5.0-windows-x64-portable.zip"),
-    ("craft-anything", "storytold/craft-anything", "0.7.0", "craft-anything-0.7.0-windows-x64-portable.zip"),
-]
+# Keep the Windows portable builds aligned with the suite manifest.
+# HOP uses an installer, and CutCraft has no upstream portable release.
+with open(os.path.join(ROOT_DIR, "registry.json"), encoding="utf-8-sig") as f:
+    registry = json.load(f)
+with open(os.path.join(ROOT_DIR, "version.json"), encoding="utf-8-sig") as f:
+    versions = json.load(f)["apps"]
+
+APPS_TO_UPDATE = []
+for app in registry["apps"]:
+    app_id = app["id"]
+    info = versions[app_id]
+    if info["asset"].endswith("-windows-x64-portable.zip"):
+        repo = app["repo"].removeprefix("https://github.com/")
+        APPS_TO_UPDATE.append((app_id, repo, info["version"], info["asset"]))
 
 def download_and_extract(item):
     app_id, repo, tag, asset_name = item
@@ -78,8 +72,6 @@ def download_and_extract(item):
 
     for target_base in [DIST_APPS, LOCAL_APPS]:
         dest_dir = os.path.join(target_base, app_id)
-        if os.path.exists(dest_dir):
-            shutil.rmtree(dest_dir, ignore_errors=True)
         shutil.copytree(extracted_source, dest_dir, dirs_exist_ok=True)
         ver_path = os.path.join(dest_dir, ".version")
         with open(ver_path, "w", encoding="utf-8") as f:

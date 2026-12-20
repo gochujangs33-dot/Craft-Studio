@@ -31,8 +31,8 @@ check_asset() {
     test "$code" -eq 3
     test "$(cat "$WORK/url")" = "https://github.com/owner/$id/releases/download/v$version/$expected"
 }
-check_asset arm64 subtitleedit 5.4.0 SubtitleEdit-macOS-ARM64.dmg
-check_asset x86_64 subtitleedit 5.4.0 SubtitleEdit-macOS-x64.dmg
+check_asset arm64 subtitleedit 5.5.0 SubtitleEdit-macOS-ARM64.dmg
+check_asset x86_64 subtitleedit 5.5.0 SubtitleEdit-macOS-x64.dmg
 check_asset arm64 hop 0.5.6 HOP-macos-arm64.dmg
 check_asset x86_64 hop 0.5.6 HOP-macos-x64.dmg
 check_asset arm64 photocraft 0.24.6 photocraft-0.24.6-macos-universal.dmg

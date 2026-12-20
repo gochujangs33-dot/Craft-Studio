@@ -48,7 +48,7 @@ LATEST_TAG="${TARGET_VER:-latest}"
 
 # Tier 0: Direct manifest version.json lookup from raw.githubusercontent.com (Immune to API rate limits!)
 VJSON=""
-if [ -n "$SUITE_REPO" ]; then
+if [ -n "$SUITE_REPO" ] && [ -z "$TARGET_VER" ]; then
     VJSON=$(curl -L -s --max-time 10 -A "ArtCraftStudio-Updater" "https://raw.githubusercontent.com/${SUITE_REPO}/main/version.json" 2>/dev/null || true)
 fi
 APP_VER=""
@@ -62,24 +62,31 @@ elif [ -n "$VJSON" ]; then
     fi
 fi
 
+M_ARCH=$(uname -m 2>/dev/null || echo "arm64")
+case "$M_ARCH" in
+    arm64|aarch64) HOP_ARCH=arm64; SE_ARCH=ARM64; ARCH_MATCH='arm64|aarch64' ;;
+    *) HOP_ARCH=x64; SE_ARCH=x64; ARCH_MATCH='x64|x86_64' ;;
+esac
+
 if [ -n "$APP_VER" ]; then
     REPO_PATH=$(echo "$REPO_URL" | sed 's|^https://github.com/||')
     
-    M_ARCH=$(uname -m 2>/dev/null || echo "arm64")
+    case "$APP_ID" in
+        hop) PRIMARY_DMG="HOP-macos-$HOP_ARCH.dmg" ;;
+        subtitleedit) PRIMARY_DMG="SubtitleEdit-macOS-$SE_ARCH.dmg" ;;
+        *) PRIMARY_DMG="${APP_ID}-${APP_VER}-macos-universal.dmg" ;;
+    esac
     # POSIX sh only (the launcher runs this with `sh`, which is not always bash): no arrays.
     # Probe with a 1-byte range request instead of starting a full multi-hundred-MB download.
     for cand in \
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg" \
+        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${PRIMARY_DMG}" \
         "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg" \
         "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-universal.dmg" \
         "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/${APP_ID}-macos-${M_ARCH}.dmg" \
         "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-universal.dmg" \
         "https://github.com/${REPO_PATH}/releases/download/${APP_VER}/${APP_ID}-${APP_VER}-macos-${M_ARCH}.dmg" \
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-${M_ARCH}.dmg" \
-        "https://github.com/${REPO_PATH}/releases/download/v${APP_VER}/HOP-macos-arm64.dmg" \
         "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-universal.dmg" \
-        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-${M_ARCH}.dmg" \
-        "https://github.com/${REPO_PATH}/releases/latest/download/HOP-macos-arm64.dmg"
+        "https://github.com/${REPO_PATH}/releases/latest/download/${APP_ID}-macos-${M_ARCH}.dmg"
     do
         HTTP_CODE=$(curl -s -r 0-0 -o /dev/null -w "%{http_code}" -L --max-time 8 "$cand" 2>/dev/null || true)
         if [ "$HTTP_CODE" = "200" ] || [ "$HTTP_CODE" = "206" ]; then
@@ -106,19 +113,11 @@ if [ -z "$DOWNLOAD_URL" ] && [ -n "$REPO_URL" ]; then
     UPSTREAM_JSON=$(curl -L -s --max-time 15 -A "ArtCraftStudio-Updater" "https://api.github.com/repos/${REPO_PATH}/releases/latest" 2>/dev/null || true)
     LATEST_TAG=$(echo "$UPSTREAM_JSON" | grep -o '"tag_name": *"[^"]*"' | head -n 1 | sed -E 's/.*"v?([^"]*)".*/\1/')
     
-    # Prefer macOS architecture-matching DMG
-    M_ARCH=$(uname -m 2>/dev/null || echo "x86_64")
-    if [ "$M_ARCH" = "arm64" ]; then
-        APP_PKG=$(echo "$UPSTREAM_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "(arm64|aarch64).*\.dmg" | head -n 1 || true)
-    fi
+    # Exclude CLI archives and disk images for the other CPU.
+    URLS=$(echo "$UPSTREAM_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iv -- '-cli-' || true)
+    APP_PKG=$(echo "$URLS" | grep -iE "(macos|darwin).*($ARCH_MATCH|universal).*\.dmg$" | head -n 1 || true)
     if [ -z "$APP_PKG" ]; then
-        APP_PKG=$(echo "$UPSTREAM_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "(macos|darwin).*\.dmg" | head -n 1 || true)
-    fi
-    if [ -z "$APP_PKG" ]; then
-        APP_PKG=$(echo "$UPSTREAM_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "(macos|darwin).*\.(zip|tar\.gz)" | head -n 1 || true)
-    fi
-    if [ -z "$APP_PKG" ]; then
-        APP_PKG=$(echo "$UPSTREAM_JSON" | grep -o '"browser_download_url": *"[^"]*"' | sed -E 's/.*"([^"]+)".*/\1/' | grep -iE "(macos|darwin).*\.(zip|dmg|tar\.gz)" | head -n 1 || true)
+        APP_PKG=$(echo "$URLS" | grep -iE "(macos|darwin).*($ARCH_MATCH|universal).*\.(zip|tar\.gz)$" | head -n 1 || true)
     fi
     DOWNLOAD_URL="$APP_PKG"
 fi
@@ -133,8 +132,7 @@ ARCHIVE_PATH="${TMP_DIR}/package.archive"
 
 # Download using curl
 echo "PROGRESS:25:다운로드 중..."
-curl -L --max-time 300 -A "ArtCraftStudio-Updater" "$DOWNLOAD_URL" -o "$ARCHIVE_PATH"
-if [ ! -s "$ARCHIVE_PATH" ]; then
+if ! curl -fL --max-time 300 -A "ArtCraftStudio-Updater" "$DOWNLOAD_URL" -o "$ARCHIVE_PATH" || [ ! -s "$ARCHIVE_PATH" ]; then
     echo "ERROR: 패키지 다운로드 실패" >&2
     exit 3
 fi
@@ -145,16 +143,31 @@ EXTRACT_DIR="${TMP_DIR}/extracted"
 mkdir -p "$EXTRACT_DIR"
 
 if echo "$DOWNLOAD_URL" | grep -qi '\.zip$'; then
-    unzip -q -o "$ARCHIVE_PATH" -d "$EXTRACT_DIR" 2>/dev/null || true
+    unzip -q -o "$ARCHIVE_PATH" -d "$EXTRACT_DIR" || exit 3
 elif echo "$DOWNLOAD_URL" | grep -qi '\.tar\.gz$'; then
-    tar -xzf "$ARCHIVE_PATH" -C "$EXTRACT_DIR" 2>/dev/null || true
+    tar -xzf "$ARCHIVE_PATH" -C "$EXTRACT_DIR" || exit 3
 elif echo "$DOWNLOAD_URL" | grep -qi '\.dmg$'; then
     # Mount DMG and copy application bundle
     MOUNT_POINT="${TMP_DIR}/dmg_mount"
     mkdir -p "$MOUNT_POINT"
-    hdiutil attach "$ARCHIVE_PATH" -mountpoint "$MOUNT_POINT" -nobrowse -noautoopen -noverify -quiet 2>/dev/null || true
-    cp -R "$MOUNT_POINT"/*.app "$EXTRACT_DIR"/ 2>/dev/null || cp -R "$MOUNT_POINT"/* "$EXTRACT_DIR"/ 2>/dev/null || true
+    hdiutil attach "$ARCHIVE_PATH" -mountpoint "$MOUNT_POINT" -nobrowse -noautoopen -quiet || exit 3
+    copied=0
+    cp -R "$MOUNT_POINT"/*.app "$EXTRACT_DIR"/ && copied=1
     hdiutil detach "$MOUNT_POINT" -force -quiet 2>/dev/null || true
+    [ "$copied" = 1 ] || exit 3
+fi
+
+if [ "$(uname -s)" = Darwin ]; then
+    # A directory named *.app is insufficient. Verify its actual entry point before replacement.
+    bundle=$(find "$EXTRACT_DIR" -type d -name '*.app' -prune -print | head -n 1)
+    [ -n "$bundle" ] || { echo "No macOS app in package." >&2; exit 3; }
+    executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist") || exit 3
+    case "$executable" in ""|*/*) echo "Invalid app executable name." >&2; exit 3 ;; esac
+    binary="$bundle/Contents/MacOS/$executable"
+    if [ ! -s "$binary" ] || [ ! -x "$binary" ] || ! lipo "$binary" -verify_arch "$M_ARCH"; then
+        echo "Missing or incompatible macOS executable for $M_ARCH." >&2
+        exit 3
+    fi
 fi
 
 echo "PROGRESS:90:기존 앱 안전 백업 중..."
@@ -196,12 +209,12 @@ fi
 # Remove quarantine attributes and grant execute permissions
 xattr -cr "$DEST_DIR" 2>/dev/null || true
 xattr -dr com.apple.quarantine "$DEST_DIR" 2>/dev/null || true
-chmod -R +x "$DEST_DIR" 2>/dev/null || true
+
 
 # Re-sign app bundles with ad-hoc signature so macOS Gatekeeper and AMFI allow instant launch without crashing
 if command -v codesign >/dev/null 2>&1; then
     for app_item in "$DEST_DIR"/*.app "$DEST_DIR"/*/*.app; do
-        if [ -d "$app_item" ]; then
+        if [ -d "$app_item" ] && ! codesign --verify --deep "$app_item" 2>/dev/null; then
             codesign --force --deep --sign - "$app_item" 2>/dev/null || true
         fi
     done
