@@ -97,10 +97,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release-assets.ps1
 
 포터블 ZIP은 `dist/SavedFiles`, `dist/custom_apps`, 앱의 `*CraftData` 설정 폴더와 이전 업데이트 백업을 제외합니다. 사용자 지정 저장 위치는 배포용 앱 폴더 밖에 두세요. 패키징 테스트는 `python -B -m unittest discover -s tests`로 실행합니다.
 
+### 디스크 사용량 관리
+
+- 일반 사용자는 런처에서 앱을 설치하면 됩니다. 개발용 다운로드 도구도 기본적으로 `dist/apps`에만 설치합니다.
+- `python scripts/fetch_all_updates.py`는 버전 목록의 Windows 포터블 ZIP을 처리합니다. 별도 개발용 복사본이 필요하면 `--mirror`를, 새로 받은 ZIP을 보관하려면 `--keep-cache`를 추가합니다. macOS 일괄 다운로드 도구는 `KEEP_CACHE=1`일 때만 캐시를 유지합니다.
+- Rust 빌드 산출물은 `cargo clean --manifest-path launcher/Cargo.toml`로 정리합니다. 다음 빌드에서 다시 생성됩니다. 개발 빌드의 디버그 심벌과 증분 컴파일은 기본으로 끕니다. 필요에 따라 `CARGO_PROFILE_DEV_DEBUG=2` 및 `CARGO_PROFILE_DEV_INCREMENTAL=true`로 켤 수 있습니다.
+- 런처에 내장된 라이선스 원문은 빌드 시 압축되며, 앱별로 열어 볼 때 복원됩니다.
+
 ### 앱 연동 모듈
 
 | 작업 | 수정할 파일 |
 |---|---|
+| 앱 스캔, 경로, 실행 파일 판별 | [install](./launcher/src/apps/install.rs) · [paths](./launcher/src/apps/paths.rs) · [executables](./launcher/src/apps/executables.rs) |
+| 프로세스와 자동화 제어 | [process](./launcher/src/apps/process.rs) · [control](./launcher/src/apps/control.rs) |
+| 버전 비교, 조회, 설치, 진행 상태 | [updater 하위 모듈](./launcher/src/updater/) |
+| 앱 목록과 화면 구성 | [ui 하위 모듈](./launcher/src/ui/) |
+| Windows와 macOS 파일 연결 | [assoc 하위 모듈](./launcher/src/assoc/) |
 | 앱 이름, 설명, 실행 파일, 연결 확장자, Windows 전용 여부 | [registry.json](./registry.json) |
 | 배포 버전과 다운로드 파일명 | [version.json](./version.json) |
 | Windows용 포터블 파일 선택 | [WindowsPackages.psm1](./scripts/WindowsPackages.psm1) |

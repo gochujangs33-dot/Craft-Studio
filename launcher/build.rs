@@ -7,13 +7,16 @@ fn main() {
         .filter(|p| p.is_file())
         .collect();
     files.sort();
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     for file in files {
         let name = file.file_name().unwrap().to_str().unwrap();
-        let path = file.canonicalize().unwrap();
-        notices.push_str(&format!("({name:?}, include_str!({path:?})),\n"));
+        let path = out.join(format!("{name}.zlib"));
+        let text = std::fs::read_to_string(&file).expect("license must be UTF-8");
+        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(text.as_bytes(), 9);
+        std::fs::write(&path, compressed).unwrap();
+        notices.push_str(&format!("({name:?}, include_bytes!({path:?})),\n"));
     }
     notices.push_str("]\n");
-    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
     std::fs::write(out.join("licenses.rs"), notices).unwrap();
     println!("cargo:rerun-if-changed=../licenses");
     println!("cargo:rerun-if-changed=../version.json");

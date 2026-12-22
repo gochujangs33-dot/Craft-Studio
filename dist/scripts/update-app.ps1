@@ -185,212 +185,215 @@ if (-not $downloadUrl) {
     exit 2
 }
 
-$tempDir = Join-Path $env:TEMP "ArtCraft_Update_$AppId"
-if (Test-Path $tempDir) { Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue }
-New-Item -ItemType Directory -Force $tempDir | Out-Null
+$job = [Guid]::NewGuid().ToString("N")
+$tempDir = Join-Path $env:TEMP "ArtCraft_Update_$job"
+New-Item -ItemType Directory -Path $tempDir | Out-Null
+try {
 
-if (-not $zipName) {
-    $zipName = "$AppId-$latestTag-windows-x64-portable.zip"
-}
-$zipPath = Join-Path $tempDir $zipName
+    if (-not $zipName) {
+        $zipName = "$AppId-$latestTag-windows-x64-portable.zip"
+    }
+    $zipPath = Join-Path $tempDir $zipName
 
-# Check local staged release assets first for instant testing
-$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-$localAssets = @(
-    (Join-Path $scriptDir "..\release\upload_assets\$zipName"),
-    (Join-Path $scriptDir "upload_assets\$zipName"),
-    (Join-Path (Get-Location) "release\upload_assets\$zipName")
-)
-$foundLocal = $null
-foreach ($la in $localAssets) {
-    if (Test-Path $la) { $foundLocal = $la; break }
-}
+    # Check local staged release assets first for instant testing
+    $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+    $localAssets = @(
+        (Join-Path $scriptDir "..\release\upload_assets\$zipName"),
+        (Join-Path $scriptDir "upload_assets\$zipName"),
+        (Join-Path (Get-Location) "release\upload_assets\$zipName")
+    )
+    $foundLocal = $null
+    foreach ($la in $localAssets) {
+        if (Test-Path $la) { $foundLocal = $la; break }
+    }
 
-if ($foundLocal) {
-    Write-Output "PROGRESS:25:로컬 패키지 복사 중..."
-    Copy-Item $foundLocal -Destination $zipPath -Force
-    Write-Output "PROGRESS:75:다운로드 완료"
-} else {
-    Write-Output "PROGRESS:20:다운로드 서버 연결 중..."
-    $downloadOk = $false
+    if ($foundLocal) {
+        Write-Output "PROGRESS:25:로컬 패키지 복사 중..."
+        Copy-Item $foundLocal -Destination $zipPath -Force
+        Write-Output "PROGRESS:75:다운로드 완료"
+    } else {
+        Write-Output "PROGRESS:20:다운로드 서버 연결 중..."
+        $downloadOk = $false
 
-    # Method 1: curl.exe in background with live progress tracking
-    try {
-        $pinfo = New-Object System.Diagnostics.ProcessStartInfo
-        $pinfo.FileName = "curl.exe"
-        $pinfo.Arguments = "-L --fail --max-time 300 -A ArtCraftStudio-Updater `"$downloadUrl`" -o `"$zipPath`""
-        $pinfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-        $pinfo.CreateNoWindow = $true
-        $pinfo.UseShellExecute = $false
-        $proc = [System.Diagnostics.Process]::Start($pinfo)
+        # Method 1: curl.exe in background with live progress tracking
+        try {
+            $pinfo = New-Object System.Diagnostics.ProcessStartInfo
+            $pinfo.FileName = "curl.exe"
+            $pinfo.Arguments = "-L --fail --max-time 300 -A ArtCraftStudio-Updater `"$downloadUrl`" -o `"$zipPath`""
+            $pinfo.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+            $pinfo.CreateNoWindow = $true
+            $pinfo.UseShellExecute = $false
+            $proc = [System.Diagnostics.Process]::Start($pinfo)
 
-        $lastReport = 20
-        while (-not $proc.HasExited) {
-            Start-Sleep -Milliseconds 350
-            if (Test-Path $zipPath) {
-                $curLen = (Get-Item $zipPath).Length
-                if ($expectedBytes -gt 0) {
-                    $pct = [math]::Floor(20 + ($curLen / $expectedBytes) * 55)
-                } else {
-                    $mb = $curLen / 1MB
-                    $pct = [math]::Min(72, [math]::Floor(20 + $mb * 4))
-                }
-                if ($pct -gt $lastReport) {
-                    $lastReport = $pct
-                    $mbGot = [math]::Round($curLen / 1MB, 1)
+            $lastReport = 20
+            while (-not $proc.HasExited) {
+                Start-Sleep -Milliseconds 350
+                if (Test-Path $zipPath) {
+                    $curLen = (Get-Item $zipPath).Length
                     if ($expectedBytes -gt 0) {
-                        $mbTot = [math]::Round($expectedBytes / 1MB, 1)
-                        Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB / $mbTot MB)"
+                        $pct = [math]::Floor(20 + ($curLen / $expectedBytes) * 55)
                     } else {
-                        Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB)"
+                        $mb = $curLen / 1MB
+                        $pct = [math]::Min(72, [math]::Floor(20 + $mb * 4))
+                    }
+                    if ($pct -gt $lastReport) {
+                        $lastReport = $pct
+                        $mbGot = [math]::Round($curLen / 1MB, 1)
+                        if ($expectedBytes -gt 0) {
+                            $mbTot = [math]::Round($expectedBytes / 1MB, 1)
+                            Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB / $mbTot MB)"
+                        } else {
+                            Write-Output "PROGRESS:${pct}:다운로드 중 ($mbGot MB)"
+                        }
                     }
                 }
             }
-        }
-        $proc.WaitForExit()
-        if ($proc.ExitCode -eq 0 -and (Test-Path $zipPath) -and (Get-Item $zipPath).Length -gt 1000) {
-            $downloadOk = $true
-            Write-Output "PROGRESS:75:다운로드 완료"
-        }
-    } catch {}
-
-    # Method 2: Fallback to .NET WebClient
-    if (-not $downloadOk) {
-        Write-Output "PROGRESS:35:대체 다운로드 채널 연결 중..."
-        try {
-            $wc = New-Object System.Net.WebClient
-            $wc.Headers.Add("User-Agent", "ArtCraftStudio-Updater")
-            $wc.DownloadFile($downloadUrl, $zipPath)
-            if ((Test-Path $zipPath) -and (Get-Item $zipPath).Length -gt 1000) {
+            $proc.WaitForExit()
+            if ($proc.ExitCode -eq 0 -and (Test-Path $zipPath) -and (Get-Item $zipPath).Length -gt 1000) {
                 $downloadOk = $true
                 Write-Output "PROGRESS:75:다운로드 완료"
             }
-        } catch {
-            Write-Error "다운로드 실패: $_"
-            exit 3
-        }
-    }
-}
+        } catch {}
 
-if ($expectedBytes -gt 0 -and (Get-Item -LiteralPath $zipPath).Length -ne $expectedBytes) {
-    throw "Incomplete download for $AppId"
-}
-if ($expectedDigest -like "sha256:*") {
-    $sha = [System.Security.Cryptography.SHA256]::Create()
-    $stream = [System.IO.File]::OpenRead($zipPath)
-    try {
-        $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "")
-        if ("sha256:$hash" -ne $expectedDigest) { throw "SHA256 mismatch for $AppId" }
-    } finally {
-        $stream.Dispose()
-        $sha.Dispose()
+        # Method 2: Fallback to .NET WebClient
+        if (-not $downloadOk) {
+            Write-Output "PROGRESS:35:대체 다운로드 채널 연결 중..."
+            try {
+                $wc = New-Object System.Net.WebClient
+                $wc.Headers.Add("User-Agent", "ArtCraftStudio-Updater")
+                $wc.DownloadFile($downloadUrl, $zipPath)
+                if ((Test-Path $zipPath) -and (Get-Item $zipPath).Length -gt 1000) {
+                    $downloadOk = $true
+                    Write-Output "PROGRESS:75:다운로드 완료"
+                }
+            } catch {
+                Write-Error "다운로드 실패: $_"
+                exit 3
+            }
+        }
     }
-}
-Write-Output "PROGRESS:80:프로그램 패키지 준비 중..."
-$extractDir = Join-Path $tempDir "extracted"
-New-Item -ItemType Directory -Force $extractDir | Out-Null
-if ($zipPath -match '\.exe$') {
-    if ($AppId -eq "hop" -or $zipName -match 'setup|install') {
-        Write-Output "PROGRESS:82:포터블 무설치 패키지 자동 압축 해제 중..."
-        $installProc = Start-Process -FilePath $zipPath -ArgumentList "/S /D=$extractDir" -Wait -PassThru -NoNewWindow
-        Start-Sleep -Seconds 1
-        if (Test-Path (Join-Path $extractDir "uninstall.exe")) {
-            Remove-Item (Join-Path $extractDir "uninstall.exe") -Force -ErrorAction SilentlyContinue
+
+    if ($expectedBytes -gt 0 -and (Get-Item -LiteralPath $zipPath).Length -ne $expectedBytes) {
+        throw "Incomplete download for $AppId"
+    }
+    if ($expectedDigest -like "sha256:*") {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $stream = [System.IO.File]::OpenRead($zipPath)
+        try {
+            $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "")
+            if ("sha256:$hash" -ne $expectedDigest) { throw "SHA256 mismatch for $AppId" }
+        } finally {
+            $stream.Dispose()
+            $sha.Dispose()
         }
-        $realExe = Get-ChildItem -Path $extractDir -Filter "*.exe" | Where-Object { $_.Name -notmatch 'uninst|setup|crash|update' } | Select-Object -First 1
-        if ($installProc.ExitCode -ne 0 -or -not $realExe) {
-            throw "Could not extract $AppId"
-        }
-        if ($realExe.Name -ne "$AppId.exe") {
-            Copy-Item $realExe.FullName (Join-Path $extractDir "$AppId.exe") -Force
+    }
+    Write-Output "PROGRESS:80:프로그램 패키지 준비 중..."
+    $extractDir = Join-Path $tempDir "extracted"
+    New-Item -ItemType Directory -Force $extractDir | Out-Null
+    if ($zipPath -match '\.exe$') {
+        if ($AppId -eq "hop" -or $zipName -match 'setup|install') {
+            Write-Output "PROGRESS:82:포터블 무설치 패키지 자동 압축 해제 중..."
+            $installProc = Start-Process -FilePath $zipPath -ArgumentList "/S /D=$extractDir" -Wait -PassThru -NoNewWindow
+            Start-Sleep -Seconds 1
+            if (Test-Path (Join-Path $extractDir "uninstall.exe")) {
+                Remove-Item (Join-Path $extractDir "uninstall.exe") -Force -ErrorAction SilentlyContinue
+            }
+            $realExe = Get-ChildItem -Path $extractDir -Filter "*.exe" | Where-Object { $_.Name -notmatch 'uninst|setup|crash|update' } | Select-Object -First 1
+            if ($installProc.ExitCode -ne 0 -or -not $realExe) {
+                throw "Could not extract $AppId"
+            }
+            if ($realExe.Name -ne "$AppId.exe") {
+                Copy-Item $realExe.FullName (Join-Path $extractDir "$AppId.exe") -Force
+            }
+        } else {
+            Copy-Item $zipPath (Join-Path $extractDir "$AppId.exe") -Force
         }
     } else {
-        Copy-Item $zipPath (Join-Path $extractDir "$AppId.exe") -Force
+        # Use the overload shared by Windows PowerShell 5.1 and PowerShell 7.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
     }
-} else {
-    # Use the overload shared by Windows PowerShell 5.1 and PowerShell 7.
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $extractDir)
-}
 
-# Flatten if single subfolder exists inside zip
-$items = Get-ChildItem $extractDir
-$sourceDir = $extractDir
-if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
-    $sourceDir = $items[0].FullName
-}
-
-if (-not (Test-ArtCraftWindowsExecutable (Join-Path $sourceDir "$AppId.exe"))) {
-    throw "Missing or incomplete $AppId.exe in downloaded package"
-}
-Write-Output "PROGRESS:88:교체 준비 중..."
-# Running copies of the app are never killed (that would discard unsaved work, including
-# instances started outside the launcher). A file locked by a running process is renamed
-# instead (Windows allows renaming an exe in use) and the new file takes its place: open
-# windows keep working and the new version starts next time.
-$stamp = Get-Date -Format "yyyyMMddHHmmss"
-# Leftovers from earlier updates whose process has since exited can go now.
-Get-ChildItem $DestDir -Recurse -File -Force -Filter "*.old-*" -ErrorAction SilentlyContinue |
-    Remove-Item -Force -ErrorAction SilentlyContinue
-
-function Copy-InPlace([string]$From, [string]$To) {
-    $parent = Split-Path $To -Parent
-    if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force $parent | Out-Null }
-    try {
-        Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
-    } catch {
-        if (-not (Test-Path -LiteralPath $To)) { throw }
-        Move-Item -LiteralPath $To -Destination "$To.old-$stamp" -Force -ErrorAction Stop
-        Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
+    # Flatten if single subfolder exists inside zip
+    $items = Get-ChildItem $extractDir
+    $sourceDir = $extractDir
+    if ($items.Count -eq 1 -and $items[0].PSIsContainer) {
+        $sourceDir = $items[0].FullName
     }
-}
 
-function Copy-TreeInPlace([string]$FromDir, [string]$ToDir) {
-    $root = (Resolve-Path -LiteralPath $FromDir).Path.TrimEnd('')
-    Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
-        Copy-InPlace $_.FullName (Join-Path $ToDir $_.FullName.Substring($root.Length + 1))
+    if (-not (Test-ArtCraftWindowsExecutable (Join-Path $sourceDir "$AppId.exe"))) {
+        throw "Missing or incomplete $AppId.exe in downloaded package"
     }
-}
+    Write-Output "PROGRESS:88:교체 준비 중..."
+    # Running copies of the app are never killed (that would discard unsaved work, including
+    # instances started outside the launcher). A file locked by a running process is renamed
+    # instead (Windows allows renaming an exe in use) and the new file takes its place: open
+    # windows keep working and the new version starts next time.
+    $stamp = Get-Date -Format "yyyyMMddHHmmss"
+    # Leftovers from earlier updates whose process has since exited can go now.
+    Get-ChildItem $DestDir -Recurse -File -Force -Filter "*.old-*" -ErrorAction SilentlyContinue |
+        Remove-Item -Force -ErrorAction SilentlyContinue
 
-Write-Output "PROGRESS:92:기존 바이너리 임시 안전 백업 중..."
-$bakDir = Join-Path $env:TEMP "ArtCraft_Backup_$AppId"
-if (Test-Path $bakDir) { Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue }
-New-Item -ItemType Directory -Force $bakDir | Out-Null
-try {
-    if (Test-Path $DestDir) {
-        Get-ChildItem $DestDir -Force | ForEach-Object {
-            Copy-Item $_.FullName -Destination $bakDir -Recurse -Force -ErrorAction Stop
+    function Copy-InPlace([string]$From, [string]$To) {
+        $parent = Split-Path $To -Parent
+        if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Force $parent | Out-Null }
+        try {
+            Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
+        } catch {
+            if (-not (Test-Path -LiteralPath $To)) { throw }
+            Move-Item -LiteralPath $To -Destination "$To.old-$stamp" -Force -ErrorAction Stop
+            Copy-Item -LiteralPath $From -Destination $To -Force -ErrorAction Stop
         }
     }
-} catch {
-    # Without a complete backup a failed replacement could not be rolled back: stop before
-    # touching the installed files.
-    Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
-    [Console]::Error.WriteLine("백업에 실패해 업데이트를 중단했습니다. 설치된 파일은 그대로입니다: $_")
-    exit 5
-}
 
-Write-Output "PROGRESS:95:최신 프로그램 동일 위치 안전 교체 (In-place)..."
-try {
-    Copy-TreeInPlace $sourceDir $DestDir
-    # Update version stamp
-    Set-Content (Join-Path $DestDir ".version") $latestTag -NoNewline
-    # Clean up backup on success
-    Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
-} catch {
-    $replaceError = $_
-    Write-Output "PROGRESS:95:교체 오류 발생! 이전 버전으로 롤백 중..."
-    try {
-        Copy-TreeInPlace $bakDir $DestDir
-        [Console]::Error.WriteLine("교체에 실패해 이전 버전으로 되돌렸습니다: $replaceError")
-    } catch {
-        [Console]::Error.WriteLine("교체에 실패했고 롤백도 완료하지 못했습니다. 백업 위치: $bakDir ($replaceError / $_)")
+    function Copy-TreeInPlace([string]$FromDir, [string]$ToDir) {
+        $root = (Resolve-Path -LiteralPath $FromDir).Path.TrimEnd('')
+        Get-ChildItem -LiteralPath $root -Recurse -File -Force | ForEach-Object {
+            Copy-InPlace $_.FullName (Join-Path $ToDir $_.FullName.Substring($root.Length + 1))
+        }
     }
-    exit 4
-}
 
-# Cleanup temp
-Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+    Write-Output "PROGRESS:92:기존 바이너리 임시 안전 백업 중..."
+    $bakDir = Join-Path $env:TEMP "ArtCraft_Backup_$job"
+    New-Item -ItemType Directory -Path $bakDir | Out-Null
+    try {
+        if (Test-Path $DestDir) {
+            Get-ChildItem $DestDir -Force | ForEach-Object {
+                Copy-Item $_.FullName -Destination $bakDir -Recurse -Force -ErrorAction Stop
+            }
+        }
+    } catch {
+        # Without a complete backup a failed replacement could not be rolled back: stop before
+        # touching the installed files.
+        Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
+        [Console]::Error.WriteLine("백업에 실패해 업데이트를 중단했습니다. 설치된 파일은 그대로입니다: $_")
+        exit 5
+    }
+
+    Write-Output "PROGRESS:95:최신 프로그램 동일 위치 안전 교체 (In-place)..."
+    try {
+        Copy-TreeInPlace $sourceDir $DestDir
+        # Update version stamp
+        Set-Content (Join-Path $DestDir ".version") $latestTag -NoNewline
+        # Clean up backup on success
+        Remove-Item $bakDir -Recurse -Force -ErrorAction SilentlyContinue
+    } catch {
+        $replaceError = $_
+        Write-Output "PROGRESS:95:교체 오류 발생! 이전 버전으로 롤백 중..."
+        try {
+            Copy-TreeInPlace $bakDir $DestDir
+            Remove-Item -LiteralPath $bakDir -Recurse -Force -ErrorAction SilentlyContinue
+            [Console]::Error.WriteLine("교체에 실패해 이전 버전으로 되돌렸습니다: $replaceError")
+        } catch {
+            [Console]::Error.WriteLine("교체에 실패했고 롤백도 완료하지 못했습니다. 백업 위치: $bakDir ($replaceError / $_)")
+        }
+        exit 4
+    }
+
+} finally {
+    # Keep an unrecovered backup separate. Downloads and extracted files are disposable.
+    Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Output "PROGRESS:100:v$latestTag 교체 완료"
 exit 0

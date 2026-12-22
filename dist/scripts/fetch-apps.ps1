@@ -15,9 +15,8 @@ $root     = if ($PSScriptRoot) { Split-Path $PSScriptRoot -Parent } else { (Get-
 $regPath  = Join-Path $root "registry.json"
 $registry = Get-Content $regPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $appsDir  = Join-Path $root "dist\apps"
-$cacheDir = Join-Path $root ".cache\downloads"
 $vjsonPath = Join-Path $root "version.json"
-New-Item -ItemType Directory -Force $appsDir, $cacheDir | Out-Null
+New-Item -ItemType Directory -Force $appsDir | Out-Null
 
 Import-Module (Join-Path $PSScriptRoot "WindowsPackages.psm1") -Force
 $updatedVersions = @{}
@@ -25,7 +24,7 @@ $updatedAssets = @{}
 
 foreach ($entry in $registry.apps) {
     $id   = $entry.id
-    if ($App -and $id -ne $App) { continue }
+    if ($entry.web_app -or ($App -and $id -ne $App)) { continue }
     $dest = Join-Path $appsDir $id
 
     $repo = ($entry.repo -replace '^https://github.com/', '')
@@ -59,96 +58,22 @@ foreach ($entry in $registry.apps) {
     $verFile = Join-Path $dest ".version"
     $currentVer = if (Test-Path $verFile) { (Get-Content $verFile -Raw).Trim() } else { "" }
 
-    # Reuse the launcher's exact GUI asset selection and release digest verification.
-    if (Get-ArtCraftPortableName $id $latestTag $Arch) {
-        if (-not $Force -and $currentVer -eq $latestTag -and (Test-Path -LiteralPath (Join-Path $dest $entry.exe))) {
-            Write-Host "[skip] $id is already at latest v$latestTag"
-        } else {
-            & (Join-Path $PSScriptRoot "update-app.ps1") -AppId $id -RepoUrl $entry.repo -DestDir $dest -Arch $Arch -Source upstream
-            if ($LASTEXITCODE -ne 0) { throw "Failed to install $id" }
-        }
-        $installed = (Get-Content -LiteralPath $verFile -Raw).Trim()
-        $updatedVersions[$id] = $installed
-        $updatedAssets[$id] = Get-ArtCraftPortableName $id $installed $Arch
-        continue
-    }
-
-    if ((Test-Path $dest) -and ($currentVer -eq $latestTag) -and -not $Force) {
-        Write-Host "[skip] $id is already at latest v$latestTag" -ForegroundColor DarkGray
-        $updatedVersions[$id] = $latestTag
-        continue
-    }
-
-    Write-Host "[info] ${id}: current v$currentVer -> latest v$latestTag" -ForegroundColor Cyan
-
-    # Determine asset name and download URL
-    $assetName = "$id-$latestTag-windows-$Arch-portable.zip"
-    if ($id -eq "hop") {
-        $assetName = "HOP-windows-$Arch.exe"
-    }
-
-    $downloadUrl = "https://github.com/$repo/releases/download/v$latestTag/$assetName"
-    
-    # Check if download URL is accessible
-    $httpCode = & curl.exe -s -I -o NUL -w "%{http_code}" -L $downloadUrl
-    if ($httpCode -ne "200") {
-        # Try without 'v' prefix in download url
-        $downloadUrlNoV = "https://github.com/$repo/releases/download/$latestTag/$assetName"
-        $httpCode2 = & curl.exe -s -I -o NUL -w "%{http_code}" -L $downloadUrlNoV
-        if ($httpCode2 -eq "200") {
-            $downloadUrl = $downloadUrlNoV
-        } else {
-            Write-Warning "[miss] $id asset $assetName not directly reachable (HTTP $httpCode)"
-            continue
-        }
-    }
-
-    $zip = Join-Path $cacheDir $assetName
-    if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 1000 -or $Force) {
-        Write-Host "[get ] $id v$latestTag <- $assetName" -ForegroundColor Yellow
-        & curl.exe -L -A "ArtCraftStudio" "$downloadUrl" -o "$zip"
-        if (-not (Test-Path $zip) -or (Get-Item $zip).Length -lt 1000) {
-            Write-Warning "[fail] Failed to download $assetName"
-            continue
-        }
-    }
-
-    # Extract or copy to destination
-    if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
-
-    if ($zip -match '\.exe$') {
-        New-Item -ItemType Directory -Force $dest | Out-Null
-        Copy-Item $zip (Join-Path $dest "$id.exe") -Force
+    # Use the same validated, temporary download and in-place replacement as the GUI.
+    $exe = if ($entry.exe) { $entry.exe } else { "$id.exe" }
+    if (-not $Force -and $currentVer -eq $latestTag -and (Test-ArtCraftWindowsExecutable (Join-Path $dest $exe))) {
+        Write-Host "[skip] $id is already at latest v$latestTag"
     } else {
-        $tmp = Join-Path $cacheDir "_x_$id"
-        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
-        New-Item -ItemType Directory -Force $tmp | Out-Null
-
-        # Fast extraction using tar.exe if available, fallback to Expand-Archive
-        $hasTar = Get-Command tar.exe -ErrorAction SilentlyContinue
-        if ($hasTar) {
-            & tar.exe -xf "$zip" -C "$tmp"
-        } else {
-            Expand-Archive "$zip" -DestinationPath "$tmp" -Force
-        }
-
-        # Flatten a single top-level folder if the zip contains one.
-        $items = Get-ChildItem $tmp
-        if ($items.Count -eq 1 -and $items[0].PSIsContainer) { 
-            Move-Item $items[0].FullName $dest 
-        } else { 
-            Move-Item $tmp $dest 
-        }
-        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+        & (Join-Path $PSScriptRoot "update-app.ps1") -AppId $id -RepoUrl $entry.repo -DestDir $dest -Arch $Arch -Source upstream
+        if ($LASTEXITCODE -ne 0) { throw "Failed to install $id" }
     }
-
-    Set-Content (Join-Path $dest ".version") $latestTag -NoNewline
-    $updatedVersions[$id] = $latestTag
-    Write-Host "[ ok ] $id -> $dest (v$latestTag)" -ForegroundColor Green
+    $installed = (Get-Content -LiteralPath $verFile -Raw).Trim()
+    $updatedVersions[$id] = $installed
+    $assetName = Get-ArtCraftPortableName $id $installed $Arch
+    if ($assetName) { $updatedAssets[$id] = $assetName }
 }
 
 # Update version.json with latest versions
-if (Test-Path $vjsonPath) {
+if ($updatedVersions.Count -gt 0 -and (Test-Path $vjsonPath)) {
     try {
         $vjson = Get-Content $vjsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
         $vjson.updated_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
@@ -166,5 +91,5 @@ if (Test-Path $vjsonPath) {
         }
         [IO.File]::WriteAllText($vjsonPath, ($vjson | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
         Write-Host "[ ok ] Updated version.json" -ForegroundColor Green
-    } catch {}
+    } catch { throw "Could not update version.json: $_" }
 }

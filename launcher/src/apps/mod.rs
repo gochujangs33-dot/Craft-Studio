@@ -8,7 +8,10 @@ use std::process::{Child, Command};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod registry;
+mod paths;
+mod executables;
 mod install;
+mod control;
 mod process;
 mod window;
 mod state;
@@ -17,9 +20,11 @@ mod format;
 #[allow(unused_imports)]
 pub use registry::*;
 #[allow(unused_imports)]
+pub use paths::*;
 pub use install::*;
 #[allow(unused_imports)]
-pub use process::*;
+pub use control::{control_token, get_app_control_port, instance_control_port};
+pub use process::Runner;
 #[allow(unused_imports)]
 pub use window::*;
 #[allow(unused_imports)]

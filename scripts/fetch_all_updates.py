@@ -1,88 +1,94 @@
-import os
-import sys
-import json
-import ssl
-import shutil
-import zipfile
-import urllib.request
+"""Fetch manifest-pinned Windows portable archives into dist/apps."""
+
+import argparse
 from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import urllib.error
+import urllib.request
+import zipfile
 
-ctx = ssl.create_default_context()
+ROOT = Path(__file__).resolve().parent.parent
 
-ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DIST_APPS = os.path.join(ROOT_DIR, "dist", "apps")
-LOCAL_APPS = os.path.join(ROOT_DIR, "apps")
-CACHE_DIR = os.path.join(ROOT_DIR, ".cache", "downloads")
 
-os.makedirs(CACHE_DIR, exist_ok=True)
-os.makedirs(DIST_APPS, exist_ok=True)
-os.makedirs(LOCAL_APPS, exist_ok=True)
+def packages(root):
+    registry = json.loads((root / "registry.json").read_text(encoding="utf-8-sig"))
+    versions = json.loads((root / "version.json").read_text(encoding="utf-8-sig"))["apps"]
+    for app in registry["apps"]:
+        key = app["id"]
+        info = versions[key]
+        # Installer-based apps and web shortcuts use the launcher instead.
+        if info["asset"].endswith("-windows-x64-portable.zip"):
+            yield key, app["repo"], info["version"], info["asset"]
 
-# Keep the Windows portable builds aligned with the suite manifest.
-# HOP uses an installer, and CutCraft has no upstream portable release.
-with open(os.path.join(ROOT_DIR, "registry.json"), encoding="utf-8-sig") as f:
-    registry = json.load(f)
-with open(os.path.join(ROOT_DIR, "version.json"), encoding="utf-8-sig") as f:
-    versions = json.load(f)["apps"]
 
-APPS_TO_UPDATE = []
-for app in registry["apps"]:
-    app_id = app["id"]
-    info = versions[app_id]
-    if info["asset"].endswith("-windows-x64-portable.zip"):
-        repo = app["repo"].removeprefix("https://github.com/")
-        APPS_TO_UPDATE.append((app_id, repo, info["version"], info["asset"]))
-
-def download_and_extract(item):
-    app_id, repo, tag, asset_name = item
-    zip_path = os.path.join(CACHE_DIR, asset_name)
-    download_url = f"https://github.com/{repo}/releases/download/v{tag}/{asset_name}"
-    
-    # 1. Download
-    if not os.path.exists(zip_path) or os.path.getsize(zip_path) < 10000:
-        print(f"[{app_id}] Downloading {asset_name} from {download_url}...")
+def download(repo, version, name, path):
+    for tag in ("v" + version, version):
+        request = urllib.request.Request(
+            f"{repo}/releases/download/{tag}/{name}", headers={"User-Agent": "ArtCraftStudio"}
+        )
         try:
-            req = urllib.request.Request(download_url, headers={"User-Agent": "ArtCraftStudio-Updater"})
-            with urllib.request.urlopen(req, context=ctx, timeout=180) as resp, open(zip_path, "wb") as out_f:
-                shutil.copyfileobj(resp, out_f)
-            print(f"[{app_id}] Download completed: {os.path.getsize(zip_path)} bytes")
-        except Exception as e:
-            alt_url = f"https://github.com/{repo}/releases/download/{tag}/{asset_name}"
-            print(f"[{app_id}] Retrying with alt URL: {alt_url} ({e})")
-            req = urllib.request.Request(alt_url, headers={"User-Agent": "ArtCraftStudio-Updater"})
-            with urllib.request.urlopen(req, context=ctx, timeout=180) as resp, open(zip_path, "wb") as out_f:
-                shutil.copyfileobj(resp, out_f)
-            print(f"[{app_id}] Download completed: {os.path.getsize(zip_path)} bytes")
-    else:
-        print(f"[{app_id}] Using cached {asset_name} ({os.path.getsize(zip_path)} bytes)")
+            with urllib.request.urlopen(request, timeout=180) as response, path.open("wb") as out:
+                shutil.copyfileobj(response, out, 1024 * 1024)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code != 404 or tag == version:
+                raise
 
-    # 2. Extract into dist/apps and apps
-    tmp_extract = os.path.join(CACHE_DIR, f"_x_{app_id}")
-    if os.path.exists(tmp_extract):
-        shutil.rmtree(tmp_extract, ignore_errors=True)
-    os.makedirs(tmp_extract, exist_ok=True)
-    
-    with zipfile.ZipFile(zip_path, "r") as z:
-        z.extractall(tmp_extract)
-        
-    entries = os.listdir(tmp_extract)
-    extracted_source = tmp_extract
-    if len(entries) == 1 and os.path.isdir(os.path.join(tmp_extract, entries[0])):
-        extracted_source = os.path.join(tmp_extract, entries[0])
 
-    for target_base in [DIST_APPS, LOCAL_APPS]:
-        dest_dir = os.path.join(target_base, app_id)
-        shutil.copytree(extracted_source, dest_dir, dirs_exist_ok=True)
-        ver_path = os.path.join(dest_dir, ".version")
-        with open(ver_path, "w", encoding="utf-8") as f:
-            f.write(tag)
+def install(item, root=ROOT, *, mirror=False, keep_cache=False):
+    key, repo, version, name = item
+    if not key or not key.replace("-", "").replace("_", "").isalnum() or Path(name).name != name:
+        raise ValueError("Invalid package name")
+    targets = [root / "dist" / "apps" / key]
+    if mirror:
+        targets.append(root / "apps" / key)
+    pending = []
+    for dest in targets:
+        stamp = dest / ".version"
+        binary = dest / (key + ".exe")
+        if not (stamp.is_file() and stamp.read_text(encoding="utf-8-sig").strip() == version
+                and binary.is_file() and binary.stat().st_size):
+            pending.append(dest)
+    if not pending:
+        return
 
-    shutil.rmtree(tmp_extract, ignore_errors=True)
-    print(f"[{app_id}] Synced to v{tag} successfully.")
-    return app_id, tag, asset_name
+    cache = root / ".cache" / "downloads"
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as work:
+        staged = Path(work) / name
+        cached = cache / name
+        archive = cached if cached.is_file() and zipfile.is_zipfile(cached) else staged
+        if archive == staged:
+            download(repo, version, name, staged)
+        extracted = Path(work) / "expanded"
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(extracted)
+        children = list(extracted.iterdir())
+        source = children[0] if len(children) == 1 and children[0].is_dir() else extracted
+        binary = source / (key + ".exe")
+        if not binary.is_file() or binary.stat().st_size == 0:
+            raise ValueError(f"Missing executable for {key}")
+        if keep_cache and archive == staged:
+            staged.replace(cached)
+        for dest in pending:
+            shutil.copytree(source, dest, dirs_exist_ok=True)
+            (dest / ".version").write_text(version, encoding="utf-8")
+            print(f"Installed {key} {version} in {dest}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mirror", action="store_true", help="Also copy apps to the development apps folder")
+    parser.add_argument("--keep-cache", action="store_true", help="Retain newly downloaded ZIPs")
+    args = parser.parse_args()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(install, item, **vars(args)) for item in packages(ROOT)]
+        for job in jobs:
+            job.result()
+
 
 if __name__ == "__main__":
-    print(f"=== Starting parallel download and extraction of {len(APPS_TO_UPDATE)} apps ===")
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        futures = list(executor.map(download_and_extract, APPS_TO_UPDATE))
-    print(f"=== All {len(APPS_TO_UPDATE)} apps successfully updated! ===")
+    main()

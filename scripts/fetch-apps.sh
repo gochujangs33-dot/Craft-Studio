@@ -8,13 +8,18 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 REGISTRY="${ROOT_DIR}/registry.json"
 APPS_DIR="${ROOT_DIR}/dist/apps"
-CACHE_DIR="${ROOT_DIR}/.cache/downloads_macos"
+if [ "${KEEP_CACHE:-0}" = 1 ]; then
+    CACHE_DIR="${ROOT_DIR}/.cache/downloads_macos"
+else
+    CACHE_DIR=$(mktemp -d "${TMPDIR:-/tmp}/artcraft-fetch.XXXXXX")
+    trap 'rm -rf "$CACHE_DIR"' EXIT
+fi
 
 mkdir -p "${APPS_DIR}" "${CACHE_DIR}"
 
 APP_IDS=$(python3 -c 'import json, sys
 for app in json.load(open(sys.argv[1], encoding="utf-8-sig"))["apps"]:
-    if not app.get("windows_only"):
+    if not app.get("windows_only") and not app.get("web_app"):
         print(app["id"])' "${REGISTRY}")
 
 AUTH_HEADER=()

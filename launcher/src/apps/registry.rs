@@ -118,7 +118,7 @@ impl AppMeta {
 }
 
 /// Returns the user-writable path for cached/synced dynamic registry.json
-pub fn get_user_registry_path(_exe_dir: &Path) -> PathBuf {
+pub fn get_user_registry_path() -> PathBuf {
     data_dir().join("registry.json")
 }
 
@@ -132,7 +132,7 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
         }
     }
     // 2. Check user application support directory (synced from online)
-    let user_reg = get_user_registry_path(exe_dir);
+    let user_reg = get_user_registry_path();
     if let Ok(s) = std::fs::read_to_string(&user_reg) {
         if let Ok(mut r) = serde_json::from_str::<Registry>(&s) {
             // An older online cache must not hide bundled apps or replace their metadata.

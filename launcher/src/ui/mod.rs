@@ -9,28 +9,8 @@ use eframe::egui::{
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-const ICONS: &[(&str, &[u8])] = &[
-    ("photocraft", include_bytes!("../../assets/icons/photocraft.png")),
-    ("vectorcraft", include_bytes!("../../assets/icons/vectorcraft.png")),
-    ("filmcraft", include_bytes!("../../assets/icons/filmcraft.png")),
-    ("lightcraft", include_bytes!("../../assets/icons/lightcraft.png")),
-    ("pdfcraft", include_bytes!("../../assets/icons/pdfcraft.png")),
-    ("effectcraft", include_bytes!("../../assets/icons/effectcraft.png")),
-    ("designcraft", include_bytes!("../../assets/icons/designcraft.png")),
-    ("wordcraft", include_bytes!("../../assets/icons/wordcraft.png")),
-    ("deckcraft", include_bytes!("../../assets/icons/deckcraft.png")),
-    ("gridcraft", include_bytes!("../../assets/icons/gridcraft.png")),
-    ("cadcraft", include_bytes!("../../assets/icons/cadcraft.png")),
-    ("solidcraft", include_bytes!("../../assets/icons/solidcraft.png")),
-    ("soundcraft", include_bytes!("../../assets/icons/soundcraft.png")),
-    ("figcraft", include_bytes!("../../assets/icons/figcraft.png")),
-    ("hop", include_bytes!("../../assets/icons/hop.png")),
-    ("cutcraft", include_bytes!("../../assets/icons/cutcraft.png")),
-    ("texturecraft", include_bytes!("../../assets/icons/texturecraft.png")),
-    ("materialcraft", include_bytes!("../../assets/icons/materialcraft.png")),
-    ("craft-anything", include_bytes!("../../assets/icons/craft-anything.png")),
-];
+use icons::{load_texture, ICONS};
+use widgets::*;
 
 #[derive(PartialEq, Clone, Copy)]
 enum Tab {
@@ -117,20 +97,6 @@ pub struct Launcher {
     license_modal: Option<(String, String, String, String)>,
     /// App ID pending user confirmation to uninstall and block from updates.
     uninstall_confirm: Option<String>,
-}
-
-fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8], max_w: Option<u32>) -> Option<TextureHandle> {
-    let mut img = image::load_from_memory(bytes).ok()?;
-    if let Some(mw) = max_w {
-        if img.width() > mw {
-            let h = (img.height() as f32 * mw as f32 / img.width() as f32).round() as u32;
-            img = img.resize_exact(mw, h.max(1), image::imageops::FilterType::Lanczos3);
-        }
-    }
-    let rgba = img.to_rgba8();
-    let size = [rgba.width() as usize, rgba.height() as usize];
-    let color = egui::ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
-    Some(ctx.load_texture(name, color, egui::TextureOptions::LINEAR))
 }
 
 impl Launcher {
@@ -281,73 +247,6 @@ impl Launcher {
         self.toasts.push((msg.into(), color, Instant::now()));
     }
 
-    fn set_saves_dir(&mut self, new_path: PathBuf) {
-        if let Err(e) = std::fs::create_dir_all(&new_path) {
-            let msg = if self.is_ko() {
-                format!("폴더를 생성하거나 접근할 수 없습니다: {e}")
-            } else {
-                format!("Failed to access or create directory: {e}")
-            };
-            self.toast(msg, ERR);
-            return;
-        }
-        self.saves_dir = new_path.clone();
-        self.saves_dir_input = new_path.to_string_lossy().to_string();
-        self.state.custom_saves_dir = Some(self.saves_dir_input.clone());
-        self.state.save();
-        self.saved_state = self.state.clone();
-
-        for e in &mut self.entries {
-            let app_save = self.saves_dir.join(e.meta.name());
-            let _ = std::fs::create_dir_all(&app_save);
-            e.save_dir = app_save;
-        }
-        let msg = if self.is_ko() {
-            format!("작업 파일 저장 위치를 변경했습니다: {}", self.saves_dir.display())
-        } else {
-            format!("Saved files folder updated: {}", self.saves_dir.display())
-        };
-        self.toast(msg, OK);
-    }
-
-    fn reset_saves_dir(&mut self) {
-        let def = apps::find_saves_dir(&self.exe_dir);
-        self.saves_dir = def.clone();
-        self.saves_dir_input = def.to_string_lossy().to_string();
-        self.state.custom_saves_dir = None;
-        self.state.save();
-        self.saved_state = self.state.clone();
-
-        for e in &mut self.entries {
-            let app_save = self.saves_dir.join(e.meta.name());
-            let _ = std::fs::create_dir_all(&app_save);
-            e.save_dir = app_save;
-        }
-        let msg = if self.is_ko() {
-            "작업 파일 저장 위치를 기본값으로 초기화했습니다."
-        } else {
-            "Reset saved files folder to default."
-        };
-        self.toast(msg, OK);
-    }
-
-    fn browse_saves_dir(&mut self) {
-        // Native folder picker via rfd. The previous PowerShell picker decoded its stdout as UTF-8
-        // while PowerShell wrote the OEM code page, so Korean folder names came back garbled.
-        let title = if self.is_ko() {
-            "작업 파일 저장 위치(SavedFiles) 선택"
-        } else {
-            "Select SavedFiles folder"
-        };
-        let mut dialog = rfd::FileDialog::new().set_title(title);
-        if self.saves_dir.is_dir() {
-            dialog = dialog.set_directory(&self.saves_dir);
-        }
-        if let Some(path) = dialog.pick_folder() {
-            self.set_saves_dir(path);
-        }
-    }
-
     fn refresh_status(&mut self) {
         self.runner.poll();
         for e in &mut self.entries {
@@ -361,22 +260,17 @@ impl Launcher {
 }
 
 mod actions;
-mod catalog;
 mod app_management;
-mod licenses;
-mod views;
+mod cards;
+mod catalog;
 mod dialogs;
-mod overlays;
 mod frame;
+mod icons;
+mod licenses;
+mod navigation;
+mod overlays;
+mod progress;
+mod repository;
+mod settings;
+mod views;
 mod widgets;
-
-#[allow(unused_imports)]
-pub use actions::*;
-#[allow(unused_imports)]
-pub use views::*;
-#[allow(unused_imports)]
-pub use dialogs::*;
-#[allow(unused_imports)]
-pub use overlays::*;
-#[allow(unused_imports)]
-pub use widgets::*;

@@ -17,6 +17,10 @@
 /.cache/
 /scratch/
 *.log
+__pycache__/
+*.pyc
+/dist/LICENSE
+/dist/THIRD_PARTY_NOTICES.md
 
 # Local workspace configurations & status caches
 .mcp.json*
