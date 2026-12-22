@@ -27,13 +27,13 @@ impl Launcher {
                     if run_count > 1 {
                         format!("{name} 새 창 실행 (현재 {run_count}개 창)")
                     } else {
-                        format!("{name} 실행 완료")
+                        format!("{name} 시작 중…")
                     }
                 } else {
                     if run_count > 1 {
                         format!("Opened new window for {name} ({run_count} running)")
                     } else {
-                        format!("Launched {name}")
+                        format!("Starting {name}…")
                     }
                 };
                 self.toast(what, OK);

@@ -233,6 +233,7 @@
       "repo": "https://github.com/storytold/texturecraft",
       "website": "https://getartcraft.com/apps/texturecraft",
       "extensions": [
+        "tcraft",
         "texturecraft",
         "spp",
         "obj",

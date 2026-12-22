@@ -248,7 +248,6 @@ impl Launcher {
     }
 
     fn refresh_status(&mut self) {
-        self.runner.poll();
         for e in &mut self.entries {
             e.status = match (&e.exe, self.runner.is_running(&e.meta.id)) {
                 (None, _) => Status::NotInstalled,

@@ -148,6 +148,19 @@ impl eframe::App for Launcher {
 
         self.start_queued_installs();
         if self.last_poll.elapsed() > Duration::from_millis(500) {
+            for (id, status) in self.runner.poll() {
+                let name = self.entries.iter().find(|e| e.meta.id == id).map(|e| e.meta.name()).unwrap_or(id);
+                let code = status.code().map_or_else(|| status.to_string(), |n| format!("0x{:08X}", n as u32));
+                let msg = if self.is_ko() {
+                    format!("{name} 시작 중 종료됨 ({code}). 런처 로그를 확인하세요.")
+                } else {
+                    format!("{name} exited during startup ({code}). Check the launcher log.")
+                };
+                if self.state.minimize_on_open {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                }
+                self.toast(msg, ERR);
+            }
             self.refresh_status();
             self.last_poll = Instant::now();
         }

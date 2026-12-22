@@ -41,7 +41,7 @@
 | **06** | **EffectCraft** | 모션 그래픽, 시각 효과(VFX) 및 합성 | Adobe After Effects | `.aep`, `.lottie` |
 | **07** | **DesignCraft** | 다단 페이지 레이아웃, 조판 및 전자 출판 | Adobe InDesign | `.idml`, `.indd`, `.indt`, `.designcraft` |
 | **08** | **FigCraft** | UI/UX 인터페이스 디자인 및 프로토타이핑 | Figma | `.fig` |
-| **09** | **TextureCraft** | 3D 텍스처 페인팅 및 PBR 텍스처링 | Substance 3D Painter | `.texturecraft`, `.spp`, `.obj`, `.fbx`, `.gltf` |
+| **09** | **TextureCraft** | 3D 텍스처 페인팅 및 PBR 텍스처링 | Substance 3D Painter | `.tcraft`, `.texturecraft`, `.spp`, `.obj`, `.fbx`, `.gltf` |
 | **10** | **MaterialCraft** | 노드 기반 프로시저럴 PBR 머티리얼 디자이너 | Substance 3D Designer | `.materialcraft`, `.sbs`, `.sbsar` |
 | **11** | **WordCraft** | 문서 작성, 스타일 서식 및 오피스 워드 프로세서 | Microsoft Word | `.docx`, `.doc`, `.rtf`, `.odt`, `.txt` |
 | **12** | **SoundCraft** | 멀티트랙 오디오 녹음, 사운드 편집 및 믹싱 | Avid Pro Tools | `.wav`, `.mp3`, `.flac`, `.ogg`, `.aif` |
@@ -63,6 +63,8 @@
 
 #### Windows
 [GitHub Releases](https://github.com/gochujangs33-dot/Craft-Studio/releases)에서 `ArtCraftStudio.exe`를 내려받아 쓰기 가능한 폴더에 넣고 실행합니다. `ArtCraftStudio-portable-x64.zip`은 같은 런처와 고지 문서를 담은 파일입니다.
+
+일부 Intel 그래픽 환경의 Vulkan 시작 오류를 피하기 위해 Windows 런처는 TextureCraft를 DirectX 12로 실행합니다. 사용자가 `WGPU_BACKEND`를 지정한 경우 그 값을 유지합니다.
 
 #### macOS (Apple Silicon / Intel)
 `ArtCraftStudio-macos.dmg` 또는 `ArtCraftStudio-macos-universal.zip`에서 `ArtCraftStudio.app`을 응용 프로그램 폴더로 옮깁니다. 새 앱은 `~/Library/Application Support/ArtCraftStudio/apps/`에 설치되며, 기본 작업 폴더는 `~/Documents/ArtCraftStudio/SavedFiles/`입니다.
