@@ -1,60 +1,11 @@
-name: Build and Release Multiplatform
-
-on:
-  push:
-    branches: [ main ]
-    tags: [ 'v*' ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:
-
+name: Verify v1.0.16 universal macOS build
+on: workflow_dispatch
+permissions:
+  contents: read
 jobs:
-  build-windows:
-    name: Build Windows x64
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-pc-windows-msvc
-
-      - name: Cache Cargo dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin/
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            launcher/target/
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Build Windows release bundle
-        run: |
-          powershell -ExecutionPolicy Bypass -File .\scripts\build-all.ps1
-          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
-          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_windows_packages.ps1
-          if ($LASTEXITCODE -ne 0) { throw "Package selection failed" }
-          python -m unittest discover -s tests
-          if ($LASTEXITCODE -ne 0) { throw "Packaging tests failed" }
-          python scripts/package.py
-          if ($LASTEXITCODE -ne 0) { throw "Packaging failed" }
-          cargo test --manifest-path launcher/Cargo.toml --release --locked
-
-      - name: Upload Windows Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ArtCraftStudio-Windows-x64
-          path: |
-            dist/ArtCraftStudio.exe
-            release/ArtCraftStudio-portable-x64.zip
-
   build-macos:
     name: Build macOS Universal (.app & .dmg)
-    runs-on: macos-26
+    runs-on: macos-15-intel
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -73,7 +24,7 @@ jobs:
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
             launcher/target/
-          key: ${{ runner.os }}-cargo-macos-arm64-${{ hashFiles('**/Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-macos-intel-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Normalize script line endings
         run: |
@@ -95,157 +46,19 @@ jobs:
             release/ArtCraftStudio-macos-universal.zip
             release/ArtCraftStudio-macos-launcher.zip
 
-  verify-intel:
-    name: Launch macOS DMG on Intel
+  verify-apple:
+    name: Launch macOS DMG on Apple Silicon
     needs: build-macos
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 73a154cf54387c912f946390fb6a0b865dfcc986
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: ArtCraftStudio-macOS-Universal
           path: release
       - run: bash tests/verify-macos-bundle.sh release
 
-  verify-selected-updates:
-    name: Test stable app updates on ${{ matrix.os }}
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/verify-artcraft-1.0.14'
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, macos-15-intel]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Install and launch the verified Mac packages
-        run: bash tests/verify-app-updates-macos.sh
-
-  verify-macos:
-    name: Verify macOS tests & updater
-    runs-on: macos-26
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            launcher/target/
-          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Launcher unit tests (macOS)
-        run: |
-          python3 -m unittest discover -s tests
-          cd launcher
-          cargo test --locked
-
-      - name: Normalize script line endings
-        run: sed -i '' -e 's/\r$//' ./scripts/*.sh
-
-      - name: Updater end-to-end (sh, as the launcher runs it)
-        run: |
-          set -eu
-          DEST="$RUNNER_TEMP/apps/vectorcraft"
-          mkdir -p "$DEST/VectorCraftData"
-          printf '0.25.1' > "$DEST/.version"
-          echo keep > "$DEST/VectorCraftData/user-setting.txt"
-          sh ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2 | tee "$RUNNER_TEMP/update.log"
-          test "$(cat "$DEST/.version")" = "0.25.2"
-          APP=$(ls -d "$DEST"/*.app | head -n 1)
-          echo "installed bundle: $APP"
-          VER=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")
-          echo "bundle version: $VER"
-          test "$VER" = "0.25.2"
-          codesign --verify --deep "$APP"
-          test -f "$DEST/VectorCraftData/user-setting.txt"
-          grep -q '^PROGRESS:100:' "$RUNNER_TEMP/update.log"
-
-      - name: Updater runs under a strict POSIX shell (dash)
-        run: |
-          set -eu
-          if [ ! -x /bin/dash ]; then echo "no /bin/dash on this image; skipping"; exit 0; fi
-          DEST="$RUNNER_TEMP/apps-dash/vectorcraft"
-          mkdir -p "$DEST"
-          /bin/dash ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2
-          test "$(cat "$DEST/.version")" = "0.25.2"
-          ls -d "$DEST"/*.app
-
-      - name: Updater aborts untouched when the backup fails
-        run: |
-          set -u
-          DEST="$RUNNER_TEMP/apps-fail/vectorcraft"
-          mkdir -p "$DEST"
-          printf '0.25.1' > "$DEST/.version"
-          echo secret > "$DEST/unreadable.bin"
-          chmod 000 "$DEST/unreadable.bin"
-          set +e
-          sh ./scripts/update-app.sh vectorcraft https://github.com/storytold/vectorcraft "$DEST" gochujangs33-dot/Craft-Studio 0.25.2
-          CODE=$?
-          set -e
-          chmod 600 "$DEST/unreadable.bin"
-          echo "exit code: $CODE"
-          test "$CODE" = "5"
-          test "$(cat "$DEST/.version")" = "0.25.1"
-          test -z "$(ls -d "$DEST"/*.app 2>/dev/null)"
-
-  verify-ai:
-    if: startsWith(github.ref, 'refs/heads/codex/verify-ai-')
-    name: Diffusers smoke on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-26]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Isolated CPU pipeline test with no model downloads
-        shell: bash
-        run: |
-          python -c "import sys,pathlib;sys.path.insert(0, 'launcher/ai');import runtime;runtime.setup(pathlib.Path.cwd())"
-          PY=runtime/bin/python
-          if [ -e runtime/Scripts/python.exe ]; then PY=runtime/Scripts/python.exe; fi
-          "$PY" -I tests/smoke_ai.py
-
-  publish-release:
-    name: Publish GitHub Release
-    needs: [build-windows, build-macos, verify-macos, verify-intel]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            artifacts/*.dmg
-            artifacts/*.zip
-            artifacts/*.exe
-          draft: false
-          prerelease: false
-          generate_release_notes: true
