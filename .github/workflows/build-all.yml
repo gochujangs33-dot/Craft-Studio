@@ -54,7 +54,7 @@ jobs:
 
   build-macos:
     name: Build macOS Universal (.app & .dmg)
-    runs-on: ${{ startsWith(github.ref, 'refs/heads/codex/verify-ai-') && 'macos-15' || 'macos-26' }}
+    runs-on: macos-26
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -128,7 +128,7 @@ jobs:
 
   verify-macos:
     name: Verify macOS tests & updater
-    runs-on: ${{ startsWith(github.ref, 'refs/heads/codex/verify-ai-') && 'macos-15' || 'macos-26' }}
+    runs-on: ${{ startsWith(github.ref, 'refs/heads/codex/verify-ai-') && 'macos-15-intel' || 'macos-26' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -209,7 +209,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15]
+        os: [windows-latest, macos-26]
     steps:
       - uses: actions/checkout@v4
         with:

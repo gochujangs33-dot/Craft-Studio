@@ -129,13 +129,15 @@ fn python(root: &Path, render: bool) -> Command {
             .unwrap_or_else(|| PathBuf::from("python3"));
         }
     }
-    let mut cmd = Command::new(exe);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        let mut cmd = Command::new(exe);
         cmd.creation_flags(0x08000000);
+        cmd
     }
-    cmd
+    #[cfg(not(windows))]
+    Command::new(exe)
 }
 
 pub enum Event {
@@ -195,4 +197,33 @@ fn worker(
         return Err(io::Error::other(why.chars().take(480).collect::<String>()));
     }
     Ok(job["output"].as_str().unwrap_or_default().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn isolated_worker_handles_unicode_and_does_not_fetch_other_models() {
+        let base = tempfile::tempdir().unwrap();
+        let root = base.path().join("영상 파일");
+        let job = serde_json::json!({
+            "action":"install","model":{"id":"qa","files":[],"revision":"verified"}
+        });
+        let rx = run(root.clone(), job);
+        match rx.recv_timeout(std::time::Duration::from_secs(45)).unwrap() {
+            Event::End(result) => {
+                result.unwrap();
+            }
+            _ => panic!("unexpected download"),
+        }
+        assert_eq!(
+            fs::read_to_string(root.join("qa/.verified")).unwrap(),
+            "verified"
+        );
+        for m in models() {
+            assert!(!root.join(&m.id).exists());
+        }
+        assert!(!ready(&root));
+    }
 }
