@@ -6,6 +6,7 @@ use serde_json::json;
 #[derive(Default)]
 pub(super) struct Studio {
     editor: Option<Editor>,
+    paused: bool,
     worker: Option<std::sync::mpsc::Receiver<Event>>,
     progress: f32,
     detail: String,
@@ -106,6 +107,9 @@ impl Launcher {
         let idle = self.studio.worker.is_none();
         ScrollArea::vertical().id_salt("model_manager").show(ui,|ui|{
             ui.heading(t("AI 모델 관리","AI Models"));
+            if self.studio.paused && ui.button(t("작성 중인 장면으로 돌아가기","Resume scene")).clicked() {
+                self.studio.paused=false;
+            }
             ui.label(t("AICraft와 CinemaCraft에서 함께 사용합니다. 앱을 설치해도 모델은 자동으로 받지 않습니다.","Shared by AICraft and CinemaCraft. App installation never downloads models."));
             ui.add_space(12.);
             ui.horizontal_wrapped(|ui|{
@@ -182,6 +186,15 @@ impl Launcher {
             );
             return;
         };
+        self.studio.paused = false;
+        if self
+            .studio
+            .editor
+            .as_ref()
+            .is_some_and(|d| d.id == e.meta.id)
+        {
+            return;
+        }
         self.studio.editor = Some(Editor {
             id: e.meta.id.clone(),
             name: e.meta.name(),
@@ -193,6 +206,9 @@ impl Launcher {
     }
     pub(super) fn studio_window(&mut self, ctx: &egui::Context) {
         self.studio.poll(ctx);
+        if self.studio.paused {
+            return;
+        }
         let Some(mut editor) = self.studio.editor.take() else {
             return;
         };
@@ -210,7 +226,7 @@ impl Launcher {
             let model=&ai::models()[editor.model];
             let can_render=ai::ready(&root) && model.ready(&root);
             ui.horizontal_wrapped(|ui|{
-                if ui.button(t("구성 저장","Save plan")).clicked(){
+                if ui.add_enabled(self.studio.worker.is_none(),egui::Button::new(t("구성 저장","Save plan"))).clicked(){
                     self.studio.task=editor.name.clone();
                     self.studio.result=Some(editor.save().map_err(|e|e.to_string()));
                 }
@@ -226,10 +242,11 @@ impl Launcher {
             if !can_render {ui.small(t("먼저 AI 모델 관리에서 실행 환경과 선택한 모델을 설치하세요.","Install the runtime and selected model in AI Models before rendering."));}
             self.studio.status(ui,ko);
         });
-        if open && !manage {
+        if open {
             self.studio.editor = Some(editor);
         }
         if manage {
+            self.studio.paused = true;
             self.tab = Tab::Models;
             self.filter = Filter::All;
         }
@@ -382,4 +399,34 @@ fn pick(ui: &mut egui::Ui, label: &str, path: &mut Option<PathBuf>, ext: &[&str]
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn studio_presets_and_shots_save_without_models() {
+        for id in ["aicraft", "cinemacraft"] {
+            let home = tempfile::tempdir().unwrap();
+            ai::install(home.path(), id).unwrap();
+            let edition: ai::Edition = serde_json::from_slice(
+                &std::fs::read(ai::installed(home.path(), id).unwrap()).unwrap(),
+            )
+            .unwrap();
+            let editor = Editor {
+                id: id.into(),
+                saves: home.path().into(),
+                prompt: "camera test".into(),
+                selections: vec![1; edition.groups.len()],
+                edition,
+                ..Default::default()
+            };
+            assert!(editor.compose().len() > 20);
+            let plan: serde_json::Value =
+                serde_json::from_slice(&std::fs::read(editor.save().unwrap()).unwrap()).unwrap();
+            assert_eq!(plan["prompt"], editor.compose());
+            assert_eq!(plan["shots"].is_array(), id == "cinemacraft");
+            assert!(!home.path().join("runtime").exists());
+        }
+    }
 }

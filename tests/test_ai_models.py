@@ -1,4 +1,5 @@
 """No weights, GPU or network needed. Exercise the production downloader with local data."""
+
 import hashlib
 import importlib.util
 import json
@@ -24,14 +25,25 @@ class DownloadTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.root = Path(work.name)
         self.content = b"verified asset"
-        self.model = dict(id="test", revision="abc", repo="test/test",
-                          files=[dict(path="vae/model.safetensors", size=len(self.content),
-                                      digest=hashlib.sha256(self.content).hexdigest())])
+        self.model = dict(
+            id="test",
+            revision="abc",
+            repo="test/test",
+            files=[
+                dict(
+                    path="vae/model.safetensors",
+                    size=len(self.content),
+                    digest=hashlib.sha256(self.content).hexdigest(),
+                )
+            ],
+        )
 
     def test_allowlist_and_sizes(self):
         models = json.loads((AI / "models.json").read_text())
-        self.assertEqual([m["repo"] for m in models], [
-            "Wan-AI/Wan2.2-TI2V-5B-Diffusers", "Wan-AI/Wan2.1-VACE-1.3B-diffusers"])
+        self.assertEqual(
+            [m["repo"] for m in models],
+            ["Wan-AI/Wan2.2-TI2V-5B-Diffusers", "Wan-AI/Wan2.1-VACE-1.3B-diffusers"],
+        )
         for model, total in zip(models, [34201418400, 19037105642]):
             self.assertEqual(sum(f["size"] for f in model["files"]), total)
             self.assertRegex(model["revision"], "^[a-f0-9]{40}$")
@@ -48,7 +60,9 @@ class DownloadTests(unittest.TestCase):
         response = Reply(self.content[3:])
         response.status = 206
         response.headers = {"Content-Range": "bytes 3-13/14"}
-        with patch.object(worker.urllib.request, "urlopen", return_value=response) as get:
+        with patch.object(
+            worker.urllib.request, "urlopen", return_value=response
+        ) as get:
             worker.install(self.root, self.model)
             self.assertEqual(get.call_args.args[0].headers["Range"], "bytes=3-")
             worker.install(self.root, self.model)
@@ -57,13 +71,20 @@ class DownloadTests(unittest.TestCase):
         marker = dest.parent / ".verified"
         self.assertEqual(marker.read_text(), "abc")
         (dest / "model.safetensors").write_bytes(b"broken")
-        with patch.object(worker.urllib.request, "urlopen", return_value=Reply(b"x"*len(self.content))):
+        with patch.object(
+            worker.urllib.request,
+            "urlopen",
+            return_value=Reply(b"x" * len(self.content)),
+        ):
             with self.assertRaises(ValueError):
                 worker.install(self.root, self.model)
         self.assertFalse(marker.exists())
 
     def test_low_space_and_traversal(self):
-        with patch.object(worker.shutil, "disk_usage") as space, patch.object(worker.urllib.request, "urlopen") as get:
+        with (
+            patch.object(worker.shutil, "disk_usage") as space,
+            patch.object(worker.urllib.request, "urlopen") as get,
+        ):
             space.return_value.free = 0
             with self.assertRaises(OSError):
                 worker.install(self.root, self.model)

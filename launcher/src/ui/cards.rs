@@ -127,17 +127,17 @@ impl Launcher {
                         }
                     }
                     if crate::ai::pack(&e.meta.id).is_none() {
-                    let upd_txt = if ko { format!("⟲  {} 업데이트", e.meta.name()) } else { format!("⟲  Update {}", e.meta.name()) };
-                    let mod_tip = if ko { "수정본 보호를 위해 업데이트가 비활성화됩니다." } else { "Updates are disabled to protect your custom build." };
-                    if !e.meta.web_app && ui.add_enabled(self.can_update(e), egui::Button::new(upd_txt)).on_disabled_hover_text(mod_tip).clicked() {
-                        actions.push(Action::Update(i));
-                        ui.close_menu();
-                    }
-                    if !e.meta.web_app && ui.button(if ko { "🔗  내 깃허브 저장소(포크) 연동..." } else { "🔗  Link my GitHub repository..." }).clicked() {
-                        actions.push(Action::EditRepo(e.meta.id.clone()));
-                        ui.close_menu();
-                    }
-                    ui.separator();
+                        let upd_txt = if ko { format!("⟲  {} 업데이트", e.meta.name()) } else { format!("⟲  Update {}", e.meta.name()) };
+                        let mod_tip = if ko { "수정본 보호를 위해 업데이트가 비활성화됩니다." } else { "Updates are disabled to protect your custom build." };
+                        if !e.meta.web_app && ui.add_enabled(self.can_update(e), egui::Button::new(upd_txt)).on_disabled_hover_text(mod_tip).clicked() {
+                            actions.push(Action::Update(i));
+                            ui.close_menu();
+                        }
+                        if !e.meta.web_app && ui.button(if ko { "🔗  내 깃허브 저장소(포크) 연동..." } else { "🔗  Link my GitHub repository..." }).clicked() {
+                            actions.push(Action::EditRepo(e.meta.id.clone()));
+                            ui.close_menu();
+                        }
+                        ui.separator();
                     }
                     let repo_target = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
                     if ui.button(if ko { "↗  깃허브 저장소 열기" } else { "↗  GitHub repository" }).clicked() {

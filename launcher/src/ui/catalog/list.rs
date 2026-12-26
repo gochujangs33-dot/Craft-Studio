@@ -165,7 +165,11 @@ impl Launcher {
         let e = &self.entries[i];
         let m = &e.meta;
         let name = m.name();
-        let size = self.card_size_label(e);
+        let size = if self.state.install_roots.contains_key(&m.id) && !e.dir.parent().is_some_and(Path::is_dir) {
+            if ko { "드라이브 연결 확인" } else { "Drive offline" }.to_string()
+        } else {
+            self.card_size_label(e)
+        };
         let id = &m.id;
         let mut checked = self.installs.selected.contains(id);
         let failed = self.installs.failed.get(id);

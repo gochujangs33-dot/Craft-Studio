@@ -59,8 +59,12 @@ impl Launcher {
                 .ok_or_else(|| id.clone())?;
             let target = root.join(id);
             let custom = root != &self.apps_dir;
+            if !custom && !root.exists() {
+                std::fs::create_dir_all(root).map_err(|err| err.to_string())?;
+            }
             if self.updater.is_updating(id)
                 || self.runner.is_running(id)
+                || self.studio.busy_for(id)
                 || !root.is_absolute()
                 || !root.is_dir()
                 || !apps::is_dir_writable(root)
@@ -264,5 +268,62 @@ impl Launcher {
         if confirm {
             self.locations.error = self.accept_locations().err();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_first_install_batch_per_app_and_copy_switch() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = dir.path().join("portable");
+        let second = dir.path().join("드라이브 2");
+        let third = dir.path().join("external");
+        for p in [&first, &second, &third] {
+            std::fs::create_dir(p).unwrap();
+        }
+        let ctx = egui::Context::default();
+        let mut app = Launcher::from_local(&ctx, first.clone(), vec![], State::default());
+        assert!(!app.apps_dir.join("aicraft").exists());
+        app.choose_locations(vec!["aicraft".into(), "cinemacraft".into()], false);
+        app.locations
+            .roots
+            .insert("cinemacraft".into(), second.clone());
+        app.accept_locations().unwrap();
+        assert!(first.join("apps/aicraft/studio.json").is_file());
+        assert!(second.join("cinemacraft/studio.json").is_file());
+        app.choose_locations(vec!["aicraft".into()], true);
+        app.locations
+            .roots
+            .insert("aicraft".into(), app.saves_dir.clone());
+        assert!(app.accept_locations().is_err());
+        app.locations.roots.insert("aicraft".into(), third.clone());
+        app.accept_locations().unwrap();
+        while !app.locations.copying.as_ref().unwrap().is_finished() {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        app.install_locations(&ctx);
+        assert!(app.locations.error.is_none());
+        assert!(first.join("apps/aicraft/studio.json").is_file());
+        let state = serde_json::from_str(&serde_json::to_string(&app.state).unwrap()).unwrap();
+        let mut restored = Launcher::from_local(&ctx, first, vec![], state);
+        let active = restored
+            .entries
+            .iter()
+            .find(|e| e.meta.id == "aicraft")
+            .unwrap();
+        assert_eq!(active.dir, third.join("aicraft"));
+        assert!(restored.installed(active));
+        std::fs::rename(&third, dir.path().join("offline")).unwrap();
+        restored.rescan_locations();
+        let absent = restored
+            .entries
+            .iter()
+            .find(|e| e.meta.id == "aicraft")
+            .unwrap();
+        assert!(!restored.installed(absent));
+        assert!(!third.exists());
     }
 }

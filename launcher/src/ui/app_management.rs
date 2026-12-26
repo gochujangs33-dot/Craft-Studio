@@ -39,7 +39,11 @@ impl Launcher {
         if primary.is_dir() {
             dirs_to_remove.push(primary);
         }
-        if dirs_to_remove.iter().any(|dir| !apps::is_removable_app_dir(dir, id, &self.saves_dir, &self.custom_apps_dir)) {
+        if dirs_to_remove.iter().any(|dir| {
+            !apps::is_removable_app_dir(dir, id, &self.saves_dir, &self.custom_apps_dir)
+                || apps::overlaps(dir, &self.ai_root())
+                || self.entries.iter().any(|e| e.meta.id != id && apps::overlaps(dir, &e.dir))
+        }) {
             self.toast(if ko {
                 "앱 폴더 경로를 확인할 수 없거나 작업·수정본 폴더와 겹쳐 삭제하지 않았습니다."
             } else {

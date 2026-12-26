@@ -54,7 +54,7 @@ jobs:
 
   build-macos:
     name: Build macOS Universal (.app & .dmg)
-    runs-on: macos-26
+    runs-on: ${{ startsWith(github.ref, 'refs/heads/codex/verify-ai-') && 'macos-15' || 'macos-26' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -128,7 +128,7 @@ jobs:
 
   verify-macos:
     name: Verify macOS tests & updater
-    runs-on: macos-26
+    runs-on: ${{ startsWith(github.ref, 'refs/heads/codex/verify-ai-') && 'macos-15' || 'macos-26' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -200,6 +200,30 @@ jobs:
           test "$CODE" = "5"
           test "$(cat "$DEST/.version")" = "0.25.1"
           test -z "$(ls -d "$DEST"/*.app 2>/dev/null)"
+
+  verify-ai:
+    if: startsWith(github.ref, 'refs/heads/codex/verify-ai-')
+    name: Diffusers smoke on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Isolated CPU pipeline test with no model downloads
+        shell: bash
+        run: |
+          python -c "import sys,pathlib;sys.path.insert(0, 'launcher/ai');import runtime;runtime.setup(pathlib.Path.cwd())"
+          PY=runtime/bin/python
+          if [ -e runtime/Scripts/python.exe ]; then PY=runtime/Scripts/python.exe; fi
+          "$PY" -I tests/smoke_ai.py
 
   publish-release:
     name: Publish GitHub Release
