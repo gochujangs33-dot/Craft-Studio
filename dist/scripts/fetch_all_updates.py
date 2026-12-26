@@ -18,6 +18,9 @@ def packages(root):
     versions = json.loads((root / "version.json").read_text(encoding="utf-8-sig"))["apps"]
     for app in registry["apps"]:
         key = app["id"]
+        # In-process editions install presets embedded in the launcher.
+        if key in {"aicraft", "cinemacraft"}:
+            continue
         info = versions[key]
         # Installer-based apps and web shortcuts use the launcher instead.
         if info["asset"].endswith("-windows-x64-portable.zip"):

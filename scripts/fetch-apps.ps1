@@ -24,7 +24,7 @@ $updatedAssets = @{}
 
 foreach ($entry in $registry.apps) {
     $id   = $entry.id
-    if ($entry.web_app -or ($App -and $id -ne $App)) { continue }
+    if ($id -in @("aicraft", "cinemacraft") -or $entry.web_app -or ($App -and $id -ne $App)) { continue }
     $dest = Join-Path $appsDir $id
 
     $repo = ($entry.repo -replace '^https://github.com/', '')

@@ -19,19 +19,22 @@ mkdir -p "${APPS_DIR}" "${CACHE_DIR}"
 
 APP_IDS=$(python3 -c 'import json, sys
 for app in json.load(open(sys.argv[1], encoding="utf-8-sig"))["apps"]:
+    if app["id"] in {"aicraft", "cinemacraft"}:
+        continue
     if not app.get("windows_only") and not app.get("web_app"):
-        print(app["id"])' "${REGISTRY}")
+        print(app["id"] + "=" + app["repo"].split("github.com/")[-1])' "${REGISTRY}")
 
 AUTH_HEADER=()
 if [ -n "${GITHUB_TOKEN:-}" ]; then
     AUTH_HEADER=(-H "Authorization: token ${GITHUB_TOKEN}")
 fi
 
-for id in $APP_IDS; do
+for spec in $APP_IDS; do
+    id=${spec%%=*}
+    REPO_URL=${spec#*=}
     DEST="${APPS_DIR}/${id}"
     echo "==> Checking ${id} for macOS..."
 
-    REPO_URL=$(grep -A 15 "\"id\": *\"${id}\"" "${REGISTRY}" | grep '"repo":' | head -n 1 | sed -E 's/.*"https:\/\/github.com\/([^"]+)".*/\1/')
     if [ -z "${REPO_URL}" ]; then
         echo "    [skip] No repository URL found for ${id}"
         continue
