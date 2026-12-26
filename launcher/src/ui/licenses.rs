@@ -54,6 +54,7 @@ impl Launcher {
                     }),
             );
         });
+        if ui.button(if ko { "Wan 모델 및 Diffusers 라이선스" } else { "Wan and Diffusers licenses" }).clicked() { self.ai_licenses(); }
         let query = self.search.trim().to_lowercase();
         ui.add_space(6.0);
         ui.label(

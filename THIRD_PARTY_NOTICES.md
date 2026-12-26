@@ -76,3 +76,15 @@
 ## 5. 설치 및 라이선스 확인
 
 Windows용 실행 파일과 macOS 앱에는 모두 런처 및 등록된 앱의 라이선스 원문이 내장되어 있습니다. 라이선스 화면에서 설치 상태와 관계없이 각 앱의 원문과 출처를 확인할 수 있습니다. 설치 패키지에 추가 고지가 포함된 경우 해당 앱 폴더에도 원본 파일을 보관합니다.
+
+## Optional ArtCraft video editions
+
+- AICraft adapts the genre, era, lighting and palette choices from neuregex/freefield
+  (5d5545fa9cf3d77eaf7403250b759245873f2b04, MIT). See aicraft-LICENSE.
+- CinemaCraft adapts shot lists and setups from Imagination Studio by
+  Keys (github.com/drowzeys) and Sam Wasserman / Wasserman Productions
+  (wassermanproductions.com), Keys-Wasserman/Imagination-Studio-by-keys-Wasserman
+  (c705104dbfcd9ab5ce9af4a436c051578c133454). See cinemacraft-LICENSE and cinemacraft-NOTICE.
+- ArtCraft selected and reformatted these presets for a separate native interface.
+  Original full installers, model weights, and upstream media are not bundled.
+  See diffusers-NOTICE and diffusers-LICENSE for the optional Wan pipelines.

@@ -72,7 +72,7 @@ impl eframe::App for Launcher {
 
                 // Dynamically reload synced registry so new cards added on GitHub appear immediately!
                 self.registry = apps::load_registry(&self.exe_dir);
-                self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
+                self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir, &self.state.install_roots);
                 self.refresh_status();
 
                 // My GitHub: always announced, asking the user to update.
@@ -118,7 +118,7 @@ impl eframe::App for Launcher {
                 }
             } else {
                 if success {
-                    self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
+                    self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir, &self.state.install_roots);
                     self.refresh_status();
                 }
                 let installed = self.entries.iter().position(|e| e.meta.id == app_id && e.exe.is_some());
@@ -186,10 +186,13 @@ impl eframe::App for Launcher {
             .show(ctx, |ui| match self.tab {
                 Tab::Launcher => self.launcher_view(ui, &mut actions),
                 Tab::Available => self.catalog_view(ui, &mut actions),
+                Tab::Models => self.model_page(ui),
                 Tab::Licenses => self.license_page(ui, &mut actions),
             });
         self.updates_window(ctx, &mut actions);
         self.settings_window(ctx, &mut actions);
+        self.install_locations(ctx);
+        self.studio_window(ctx);
         self.repo_editor_window(ctx, &mut actions);
         self.license_viewer_window(ctx, &mut actions);
         self.uninstall_confirm_window(ctx, &mut actions);

@@ -9,7 +9,7 @@ impl Launcher {
         if self.is_disabled(id) {
             return;
         }
-        if self.updater.is_updating(id) {
+        if self.updater.is_updating(id) || self.studio.busy_for(id) {
             self.toast(if ko {
                 "설치 또는 업데이트가 끝난 뒤 삭제해주세요."
             } else {
@@ -31,7 +31,11 @@ impl Launcher {
 
         // Collect only ArtCraft-owned app install directories (never SavedFiles, never system /Applications).
         let mut dirs_to_remove: Vec<PathBuf> = Vec::new();
-        let primary = self.apps_dir.join(id);
+        let primary = self.state.install_roots.get(id).unwrap_or(&self.apps_dir).join(id);
+        if self.state.install_roots.contains_key(id) && !apps::owned_install(&primary, id) {
+            self.toast(if ko { "설치 드라이브와 폴더를 확인하세요." } else { "Check the install drive and folder." }, ERR);
+            return;
+        }
         if primary.is_dir() {
             dirs_to_remove.push(primary);
         }
@@ -46,7 +50,7 @@ impl Launcher {
 
         // macOS reads the bundle ID from Info.plist, which disappears on removal.
         // Limit changes to this app's associations and keep test profiles isolated.
-        if !cfg!(test) && entry.exe.is_some() {
+        if !cfg!(test) && entry.exe.is_some() && crate::ai::pack(id).is_none() {
             let _ = crate::assoc::unregister_all(std::slice::from_ref(entry));
         }
         let mut deleted_any = false;
@@ -70,7 +74,7 @@ impl Launcher {
         self.saved_state = self.state.clone();
 
         // Rescan and refresh OS file associations for remaining active apps
-        self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
+        self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir, &self.state.install_roots);
         self.refresh_status();
         if !cfg!(test) {
             let _ = crate::assoc::register_all(&self.active_entries());

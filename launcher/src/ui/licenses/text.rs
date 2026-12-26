@@ -15,6 +15,9 @@ impl Launcher {
                  • Brand license (LICENSE-BRAND): SolidCraft name, logo, app icon, and UI icon artwork are covered separately.\n\
                  • Redistribution must retain copyright notices, LICENSE-MIT / LICENSE-APACHE, and NOTICE files."
             }
+        } else if lic_label == "Apache-2.0" {
+            if ko { "Apache-2.0 · 라이선스와 관련 고지를 유지하고 변경된 파일에 수정 사실을 표시하세요." }
+            else { "Apache-2.0 · Retain the license and relevant notices. Mark modified files." }
         } else if lic_label == "MS-PL" {
             if ko {
                 "Microsoft Public License (MS-PL)\n배포할 때 기존 저작권, 특허, 상표 및 출처 고지를 유지해야 합니다. 소스는 MS-PL 전문을 포함해 같은 라이선스로, 실행 파일은 MS-PL에 부합하는 조건으로 배포해야 합니다."

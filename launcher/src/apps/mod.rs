@@ -9,6 +9,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 mod registry;
 mod paths;
+mod locations;
+pub use locations::*;
 mod executables;
 mod install;
 mod control;
@@ -42,7 +44,7 @@ mod perf_probe {
         let dist = std::path::Path::new("../dist");
         for _ in 0..3 {
             let t = std::time::Instant::now();
-            let e = super::scan(&reg, &dist.join("apps"), dist, &dist.join("SavedFiles"));
+            let e = super::scan(&reg, &dist.join("apps"), dist, &dist.join("SavedFiles"), &Default::default());
             let mid = t.elapsed();
             let t2 = std::time::Instant::now();
             for x in &e { let _ = super::get_app_window_info(&[], &x.meta.name()); }

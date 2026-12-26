@@ -26,11 +26,13 @@ pub struct AppEntry {
     pub save_dir: PathBuf,
 }
 
-pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path) -> Vec<AppEntry> {
+pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path, roots: &HashMap<String, PathBuf>) -> Vec<AppEntry> {
     let custom_base = find_custom_apps_dir(exe_dir);
 
     // One app's detection: exe search, version, size. Pure per-app work, so it runs in parallel.
     let scan_one = |meta: &AppMeta| -> AppEntry {
+        let selected = roots.get(&meta.id).filter(|p| p.is_absolute());
+        let apps_dir = selected.map_or(apps_dir, PathBuf::as_path);
         let app_name = meta.name();
         let app_save_dir = saves_base.join(&app_name);
 
@@ -86,8 +88,21 @@ pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path) 
         let mut official_dir = apps_dir.join(&meta.id);
         let mut found_dir = None;
 
+        // Never adopt a different copy if a selected external volume is offline.
+        if selected.is_some() {
+            let target = apps_dir.join(&meta.id);
+            candidates.clear();
+            if owned_install(&target, &meta.id) {
+                candidates.push(target);
+            }
+        }
         for cand in candidates {
-            if let Some(found_exe) = detect_exe(&cand, &meta.id, meta.exe.as_deref(), false) {
+            let found = if crate::ai::pack(&meta.id).is_some() {
+                crate::ai::installed(&cand, &meta.id)
+            } else {
+                detect_exe(&cand, &meta.id, meta.exe.as_deref(), false)
+            };
+            if let Some(found_exe) = found {
                 official_exe = Some(found_exe);
                 official_dir = cand.clone();
                 found_dir = Some(cand);
@@ -100,7 +115,7 @@ pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path) 
             official_dir = apps_dir.join(&meta.id);
         }
         // Ensure destination directory for updating/installing is writable
-        if official_dir.exists() && !is_dir_writable(&official_dir) {
+        if selected.is_none() && official_dir.exists() && !is_dir_writable(&official_dir) {
             official_dir = get_writable_app_dir(apps_dir, &meta.id);
         }
 
@@ -127,7 +142,12 @@ pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path) 
             .ok()
             .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
             .map(|d| fmt_date(d.as_secs()));
-        let size_bytes = if exe.is_some() { dir_size(&dir) } else { 0 };
+        // A bundle in /Applications may have a different writable update destination.
+        let size_bytes = if is_custom_mod {
+            dir_size(&dir)
+        } else {
+            found_dir.as_deref().map_or(0, dir_size)
+        };
 
         AppEntry {
             status: if exe.is_some() { Status::Installed } else { Status::NotInstalled },

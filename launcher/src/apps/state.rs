@@ -18,6 +18,10 @@ pub struct State {
     pub language: String, // "ko" or "en"
     #[serde(default)]
     pub custom_saves_dir: Option<String>,
+    #[serde(default)]
+    pub install_roots: HashMap<String, PathBuf>,
+    #[serde(default)]
+    pub model_root: Option<PathBuf>,
     /// Custom user-specified GitHub repos per app (e.g. "myusername/cutcraft")
     #[serde(default)]
     pub custom_repos: HashMap<String, String>,
@@ -40,6 +44,8 @@ impl Default for State {
             minimize_on_open: false,
             language: "ko".to_string(),
             custom_saves_dir: None,
+            install_roots: HashMap::new(),
+            model_root: None,
             custom_repos: HashMap::new(),
             web_shortcuts: Default::default(),
             disabled_apps: std::collections::HashSet::new(),

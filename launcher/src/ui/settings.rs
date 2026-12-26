@@ -155,6 +155,10 @@ impl Launcher {
     }
 
     fn set_saves_dir(&mut self, new_path: PathBuf) {
+        if self.entries.iter().any(|e| apps::overlaps(&new_path, &e.dir)) || apps::overlaps(&new_path, &self.ai_root()) {
+            self.toast(if self.is_ko() { "설치 폴더와 겹치지 않는 위치를 선택하세요." } else { "Choose a folder separate from installations." }, ERR);
+            return;
+        }
         if let Err(e) = std::fs::create_dir_all(&new_path) {
             let msg = if self.is_ko() {
                 format!("폴더를 생성하거나 접근할 수 없습니다: {e}")

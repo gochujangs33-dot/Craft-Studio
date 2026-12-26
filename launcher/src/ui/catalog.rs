@@ -102,9 +102,20 @@ impl Launcher {
                 continue;
             }
             let repo = self.state.custom_repos.get(&id).unwrap_or(&e.meta.repo);
-            let dir = self.apps_dir.join(&id);
-            if let Err(err) = std::fs::create_dir_all(&dir) {
+            let dir = e.dir.clone();
+            if let Err(err) = apps::prepare_install(&dir, &id, self.state.install_roots.contains_key(&id)) {
                 self.installs.finish(&id, false, &err.to_string());
+                continue;
+            }
+            if crate::ai::pack(&id).is_some() {
+                match crate::ai::install(&dir, &id) {
+                    Ok(()) => {
+                        self.state.disabled_apps.remove(&id);
+                        self.installs.finish(&id, true, "");
+                        self.rescan_locations();
+                    }
+                    Err(err) => self.installs.finish(&id, false, &err.to_string()),
+                }
                 continue;
             }
             self.updater

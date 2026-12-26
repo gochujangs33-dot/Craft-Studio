@@ -3,6 +3,29 @@
 use super::*;
 
 impl Launcher {
+    pub(super) fn card_size_label(&self, e: &AppEntry) -> String {
+        let ko = self.is_ko();
+        if e.exe.is_some() && e.size_bytes > 0 {
+            let label = if ko { "설치 용량" } else { "Installed" };
+            return format!("{label}  {}", apps::fmt_size(e.size_bytes));
+        }
+        if e.meta.web_app {
+            return if ko { "웹 앱 · 설치 불필요" } else { "Web app · No install" }.into();
+        }
+        if e.exe.is_none() && !self.state.custom_repos.contains_key(&e.meta.id) {
+            let sizes = &e.meta.install_bytes;
+            if let Some(&bytes) = sizes.get(std::env::consts::OS).filter(|&&n| n > 0) {
+                let label = if ko { "설치 예상" } else { "Est. installed" };
+                return format!("{label}  {}", apps::fmt_size(bytes));
+            }
+            if let Some(&bytes) = sizes.get("windows").filter(|&&n| n > 0) {
+                let label = if ko { "Windows 기준" } else { "Windows reference" };
+                return format!("{label}  {}", apps::fmt_size(bytes));
+            }
+        }
+        if ko { "용량 미확인" } else { "Size unknown" }.into()
+    }
+
     pub(super) fn grid(&self, ui: &mut egui::Ui, idx: &[usize], actions: &mut Vec<Action>) {
         let gap = 14.0_f32;
         let avail = (ui.available_width() - 2.0_f32).max(280.0_f32);
@@ -97,6 +120,13 @@ impl Launcher {
                         ui.close_menu();
                     }
                     ui.separator();
+                    if !e.meta.web_app && !e.is_custom_mod {
+                        if ui.button(if ko { "설치 위치 변경…" } else { "Change install location…" }).clicked() {
+                            actions.push(Action::Relocate(i));
+                            ui.close_menu();
+                        }
+                    }
+                    if crate::ai::pack(&e.meta.id).is_none() {
                     let upd_txt = if ko { format!("⟲  {} 업데이트", e.meta.name()) } else { format!("⟲  Update {}", e.meta.name()) };
                     let mod_tip = if ko { "수정본 보호를 위해 업데이트가 비활성화됩니다." } else { "Updates are disabled to protect your custom build." };
                     if !e.meta.web_app && ui.add_enabled(self.can_update(e), egui::Button::new(upd_txt)).on_disabled_hover_text(mod_tip).clicked() {
@@ -108,6 +138,7 @@ impl Launcher {
                         ui.close_menu();
                     }
                     ui.separator();
+                    }
                     let repo_target = self.state.custom_repos.get(&e.meta.id).cloned().unwrap_or_else(|| e.meta.repo.clone());
                     if ui.button(if ko { "↗  깃허브 저장소 열기" } else { "↗  GitHub repository" }).clicked() {
                         actions.push(Action::Url(repo_target));
@@ -157,6 +188,13 @@ impl Launcher {
         // Footer button pinned to the bottom
         let btn_h = 36.0_f32;
         let btn_rect = Rect::from_min_max(pos2(inner.left(), inner.bottom() - btn_h), inner.max);
+        ui.painter().text(
+            pos2(inner.left(), btn_rect.top() - 10.0),
+            Align2::LEFT_BOTTOM,
+            self.card_size_label(e),
+            egui::FontId::proportional(12.0),
+            MUTED,
+        );
         let mut bui = ui.new_child(UiBuilder::new().max_rect(btn_rect).layout(Layout::left_to_right(Align::Center)));
 
         if self.updater.is_updating(&e.meta.id) {

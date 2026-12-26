@@ -1,0 +1,11 @@
+ArtCraft AI · optional models and inference environment
+
+Wan-AI/Wan2.2-TI2V-5B-Diffusers · Apache-2.0 · b8fff7315c768468a5333511427288870b2e9635
+https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+Wan-AI/Wan2.1-VACE-1.3B-diffusers · Apache-2.0 · ec4d2cb062b548996b179d493fdd05340de702a1
+https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers
+Hugging Face Diffusers · Apache-2.0 · https://github.com/huggingface/diffusers
+
+The launcher does not distribute weights, Python packages, or GPU drivers.
+Model downloads use official, unmodified Diffusers files. Runtime components
+are installed from their publishers and retain their individual licenses.

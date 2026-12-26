@@ -9,6 +9,10 @@ impl Launcher {
     pub(super) fn launch(&mut self, ctx: &egui::Context, idx: usize, file: Option<&Path>) {
         let e = &self.entries[idx];
         if !self.installed(e) { return; }
+        if !e.is_custom_mod && crate::ai::pack(&e.meta.id).is_some() {
+            self.open_studio(idx);
+            return;
+        }
         let Some(exe) = e.exe.clone() else {
             if e.meta.web_app {
                 ctx.open_url(egui::OpenUrl::new_tab(e.meta.website.clone()));
@@ -99,7 +103,7 @@ impl Launcher {
             }
             Action::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
             Action::Rescan => {
-                self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir);
+                self.entries = apps::scan(&self.registry, &self.apps_dir, &self.exe_dir, &self.saves_dir, &self.state.install_roots);
                 self.refresh_status();
                 let n = self.installed_count();
                 let msg = if self.is_ko() {
@@ -249,7 +253,8 @@ impl Launcher {
                 self.uninstall_confirm = None;
                 self.perform_uninstall(&id);
             }
-            Action::Install(ids) => self.enqueue_installs(ids),
+            Action::Install(ids) => self.choose_locations(ids, false),
+            Action::Relocate(i) => self.choose_locations(vec![self.entries[i].meta.id.clone()], true),
             Action::StudioLicense => self.show_studio_license(),
         }
     }

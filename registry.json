@@ -5,6 +5,7 @@
   "apps": [
     {
       "id": "photocraft",
+      "install_bytes": { "windows": 497295705 },
       "prefix": "Photo",
       "group": "classic",
       "order": 1,
@@ -40,6 +41,7 @@
     },
     {
       "id": "vectorcraft",
+      "install_bytes": { "windows": 713898445 },
       "prefix": "Vector",
       "group": "classic",
       "order": 2,
@@ -69,6 +71,7 @@
     },
     {
       "id": "filmcraft",
+      "install_bytes": { "windows": 247220721 },
       "prefix": "Film",
       "group": "classic",
       "order": 3,
@@ -96,6 +99,7 @@
     },
     {
       "id": "lightcraft",
+      "install_bytes": { "windows": 373067762 },
       "prefix": "Light",
       "group": "classic",
       "order": 4,
@@ -126,6 +130,7 @@
     },
     {
       "id": "pdfcraft",
+      "install_bytes": { "windows": 377363309 },
       "prefix": "Pdf",
       "group": "classic",
       "order": 5,
@@ -150,6 +155,7 @@
     },
     {
       "id": "effectcraft",
+      "install_bytes": { "windows": 276648567 },
       "prefix": "Effect",
       "group": "classic",
       "order": 6,
@@ -173,6 +179,7 @@
     },
     {
       "id": "designcraft",
+      "install_bytes": { "windows": 289515286 },
       "prefix": "Design",
       "group": "classic",
       "order": 7,
@@ -198,6 +205,7 @@
     },
     {
       "id": "figcraft",
+      "install_bytes": { "windows": 331782108 },
       "prefix": "Fig",
       "group": "classic",
       "order": 8,
@@ -220,6 +228,7 @@
     },
     {
       "id": "texturecraft",
+      "install_bytes": { "windows": 167829151 },
       "prefix": "Texture",
       "group": "new",
       "order": 9,
@@ -248,6 +257,7 @@
     },
     {
       "id": "materialcraft",
+      "install_bytes": { "windows": 174491380 },
       "prefix": "Material",
       "group": "new",
       "order": 10,
@@ -272,6 +282,7 @@
     },
     {
       "id": "wordcraft",
+      "install_bytes": { "windows": 396568890 },
       "prefix": "Word",
       "group": "new",
       "order": 11,
@@ -303,6 +314,7 @@
     },
     {
       "id": "soundcraft",
+      "install_bytes": { "windows": 68281015 },
       "prefix": "Sound",
       "group": "new",
       "order": 12,
@@ -335,6 +347,7 @@
     },
     {
       "id": "deckcraft",
+      "install_bytes": { "windows": 231321570 },
       "prefix": "Deck",
       "group": "new",
       "order": 13,
@@ -360,6 +373,7 @@
     },
     {
       "id": "cadcraft",
+      "install_bytes": { "windows": 221811496 },
       "prefix": "CAD",
       "group": "new",
       "order": 14,
@@ -383,6 +397,7 @@
     },
     {
       "id": "gridcraft",
+      "install_bytes": { "windows": 139354943 },
       "prefix": "Grid",
       "group": "new",
       "order": 15,
@@ -409,6 +424,7 @@
     },
     {
       "id": "craft-anything",
+      "install_bytes": { "windows": 156257875 },
       "name": "Craft Anything",
       "prefix": "Craft Anything",
       "group": "new",
@@ -435,6 +451,7 @@
     },
     {
       "id": "solidcraft",
+      "install_bytes": { "windows": 618925282 },
       "prefix": "Solid",
       "group": "new",
       "order": 17,
@@ -461,6 +478,7 @@
     },
     {
       "id": "hop",
+      "install_bytes": { "windows": 133763394 },
       "prefix": "Hop",
       "group": "new",
       "order": 18,
@@ -516,6 +534,7 @@
     },
     {
       "id": "subtitleedit",
+      "install_bytes": { "windows": 283415460 },
       "prefix": "Subtitle",
       "name": "Subtitle Edit",
       "group": "new",
@@ -539,6 +558,7 @@
     },
     {
       "id": "screentogif",
+      "install_bytes": { "windows": 182979828 },
       "prefix": "Screen",
       "name": "ScreenToGif",
       "group": "new",
@@ -557,6 +577,48 @@
       "bundle_files": ["ScreenToGif.exe", "LICENSE.txt", ".version"],
       "extensions": ["stg"],
       "license": "MS-PL"
+    },
+    {
+      "id": "aicraft",
+      "prefix": "AI",
+      "group": "new",
+      "order": 22,
+      "tagline": "Cinematic video presets and Wan video generation",
+      "tagline_ko": "촬영 프리셋 · 텍스트와 사진으로 영상 생성",
+      "like": "Freefield · ArtCraft edition",
+      "like_ko": "Freefield · ArtCraft 전용판",
+      "desc_en": "Cinematic video presets and Wan video generation. Selected workflows only. Install Diffusers and Wan separately for rendering.",
+      "desc_ko": "Cinematic video presets and Wan video generation. 원본 중 일부 기능만 제공합니다. 영상 생성에는 Diffusers와 Wan 별도 설치가 필요합니다.",
+      "accent": "#299CC7",
+      "repo": "https://github.com/neuregex/freefield",
+      "website": "https://github.com/neuregex/freefield",
+      "license": "MIT",
+      "extensions": [],
+      "install_bytes": {
+        "windows": 4334,
+        "macos": 4334
+      }
+    },
+    {
+      "id": "cinemacraft",
+      "prefix": "Cinema",
+      "group": "new",
+      "order": 23,
+      "tagline": "Shot planning, storyboards and Wan video editing",
+      "tagline_ko": "장면 구성 · 스토리보드 · Wan 영상 편집",
+      "like": "Imagination Studio · ArtCraft edition",
+      "like_ko": "Imagination Studio · ArtCraft 전용판",
+      "desc_en": "Shot planning, storyboards and Wan video editing. Selected workflows only. Install Diffusers and Wan separately for rendering.",
+      "desc_ko": "Shot planning, storyboards and Wan video editing. 원본 중 일부 기능만 제공합니다. 영상 생성에는 Diffusers와 Wan 별도 설치가 필요합니다.",
+      "accent": "#A685E8",
+      "repo": "https://github.com/Keys-Wasserman/Imagination-Studio-by-keys-Wasserman",
+      "website": "https://github.com/Keys-Wasserman/Imagination-Studio-by-keys-Wasserman",
+      "license": "Apache-2.0",
+      "extensions": [],
+      "install_bytes": {
+        "windows": 54405,
+        "macos": 54405
+      }
     }
   ]
 }

@@ -40,7 +40,7 @@ for ((i=0; i<40; i++)); do
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.5
 done
-if ! grep -q "launcher started;.*total apps = 20" "$log"; then
+if ! grep -q "launcher started;.*total apps = 22" "$log"; then
     cat "$tmp/stdout"
     exit 1
 fi
@@ -48,4 +48,4 @@ sleep 3
 kill -0 "$pid"
 test ! -e "$HOME/Library/Application Support/ArtCraftStudio/apps/photocraft"
 codesign --verify --deep --strict "$app"
-echo "Verified DMG, universal ZIP, updater, clean launcher startup and 20 apps on $(uname -m)."
+echo "Verified DMG, universal ZIP, updater, clean launcher startup and 22 apps on $(uname -m)."

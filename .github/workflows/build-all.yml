@@ -148,6 +148,7 @@ jobs:
 
       - name: Launcher unit tests (macOS)
         run: |
+          python3 -m unittest discover -s tests
           cd launcher
           cargo test --locked
 

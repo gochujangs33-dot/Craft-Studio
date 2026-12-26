@@ -24,6 +24,9 @@ pub struct AppMeta {
     pub windows_only: bool,
     #[serde(default)]
     pub web_app: bool,
+    /// Unpacked file sizes from clean installs, keyed by std::env::consts::OS.
+    #[serde(default)]
+    pub install_bytes: HashMap<String, u64>,
     pub tagline: String,
     #[serde(default)]
     pub tagline_ko: Option<String>,
@@ -127,7 +130,23 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
     // 1. Check next to executable first (official local release registry)
     if let Ok(s) = std::fs::read_to_string(exe_dir.join("registry.json")) {
         match serde_json::from_str::<Registry>(&s) {
-            Ok(r) => return r,
+            Ok(mut r) => {
+                // An executable-only update can leave an older registry beside the launcher.
+                let bundled: Registry = serde_json::from_str(include_str!("../../../registry.json")).unwrap();
+                for app in &mut r.apps {
+                    if let Some(base) = bundled.apps.iter().find(|b| b.id == app.id && b.repo == app.repo) {
+                        for (os, bytes) in &base.install_bytes {
+                            app.install_bytes.entry(os.clone()).or_insert(*bytes);
+                        }
+                    }
+                }
+                for extra in bundled.apps.into_iter().filter(|a| crate::ai::pack(&a.id).is_some()) {
+                    if r.apps.iter().any(|a| a.id == "photocraft") && !r.apps.iter().any(|a| a.id == extra.id) {
+                        r.apps.push(extra);
+                    }
+                }
+                return r;
+            }
             Err(e) => log(&format!("registry.json next to exe is invalid: {e}")),
         }
     }

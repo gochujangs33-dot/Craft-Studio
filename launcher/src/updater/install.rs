@@ -56,9 +56,16 @@ impl UpdateManager {
             };
             let script_str = installer.path.display().to_string();
             let dest_str = dest_dir.display().to_string();
+            // Keep large archives and backups on the selected volume.
+            let scratch = match tempfile::Builder::new().prefix(".artcraft-job-")
+                .tempdir_in(dest_dir.parent().unwrap_or(&dest_dir)) {
+                Ok(dir) => dir,
+                Err(err) => { let _ = tx.send((app_id, false, err.to_string())); return; }
+            };
 
             #[cfg(windows)]
             let child = silent_command("powershell")
+                .env("TEMP", scratch.path()).env("TMP", scratch.path())
                 .args([
                     "-NoProfile",
                     "-ExecutionPolicy",
@@ -80,6 +87,7 @@ impl UpdateManager {
 
             #[cfg(not(windows))]
             let child = silent_command("sh")
+                .env("TMPDIR", scratch.path())
                 .args([
                     &script_str,
                     &app_id,

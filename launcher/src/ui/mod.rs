@@ -17,6 +17,7 @@ enum Tab {
     Launcher,
     Available,
     Licenses,
+    Models,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -53,6 +54,7 @@ enum Action {
     RequestUninstall(usize),
     ConfirmUninstall(String),
     Install(Vec<String>),
+    Relocate(usize),
     StudioLicense,
 }
 
@@ -80,6 +82,8 @@ pub struct Launcher {
     last_poll: Instant,
     pending_files: Vec<PathBuf>,
     installs: catalog::InstallQueue,
+    locations: locations::Locations,
+    studio: studio::Studio,
     manual_check_requested: bool,
     /// The running check also asks the original repositories (started from the update center).
     upstream_check_requested: bool,
@@ -123,7 +127,7 @@ impl Launcher {
             .unwrap_or_else(|| apps::find_saves_dir(&exe_dir));
         let saves_dir_input = saves_dir.to_string_lossy().to_string();
         let custom_apps_dir = apps::find_custom_apps_dir(&exe_dir);
-        let entries = apps::scan(&registry, &apps_dir, &exe_dir, &saves_dir);
+        let entries = apps::scan(&registry, &apps_dir, &exe_dir, &saves_dir, &state.install_roots);
         let icons = ICONS
             .iter()
             .filter_map(|(id, b)| load_texture(ctx, id, b, None).map(|t| (id.to_string(), t)))
@@ -162,6 +166,8 @@ impl Launcher {
             last_poll: Instant::now(),
             pending_files: file_args,
             installs: Default::default(),
+            locations: Default::default(),
+            studio: Default::default(),
             manual_check_requested: false,
             upstream_check_requested: false,
             launcher_release: None,
@@ -193,7 +199,7 @@ impl Launcher {
 
     // A mod's launch directory belongs to the user. Never pass it to an in-place updater.
     fn can_update(&self, entry: &AppEntry) -> bool {
-        !entry.is_custom_mod && !entry.meta.web_app && entry.exe.is_some() && self.installed(entry)
+        crate::ai::pack(&entry.meta.id).is_none() && !entry.is_custom_mod && !entry.meta.web_app && entry.exe.is_some() && self.installed(entry)
     }
 
     fn update_repos(&self) -> Vec<(String, String, bool)> {
@@ -234,7 +240,7 @@ impl Launcher {
     pub(super) fn active_entries(&self) -> Vec<AppEntry> {
         self.entries
             .iter()
-            .filter(|e| self.installed(e) && e.exe.is_some())
+            .filter(|e| self.installed(e) && e.exe.is_some() && crate::ai::pack(&e.meta.id).is_none())
             .cloned()
             .collect()
     }
@@ -259,6 +265,8 @@ impl Launcher {
 }
 
 mod actions;
+mod studio;
+mod locations;
 mod app_management;
 mod cards;
 mod catalog;

@@ -165,6 +165,7 @@ impl Launcher {
         let e = &self.entries[i];
         let m = &e.meta;
         let name = m.name();
+        let size = self.card_size_label(e);
         let id = &m.id;
         let mut checked = self.installs.selected.contains(id);
         let failed = self.installs.failed.get(id);
@@ -179,7 +180,7 @@ impl Launcher {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
-                        ui.set_height(38.0);
+                        ui.set_height(56.0);
                         let toggle = ui
                             .scope(|ui| {
                                 ui.spacing_mut().icon_width = 19.0;
@@ -211,13 +212,15 @@ impl Launcher {
                         }
                         ui.add_space(3.0);
                         let width = (ui.available_width() - if wide { 265.0 } else { 115.0 }).max(80.0);
-                        ui.allocate_ui_with_layout(vec2(width, 38.0), Layout::top_down(Align::Min), |ui| {
+                        ui.allocate_ui_with_layout(vec2(width, 56.0), Layout::top_down(Align::Min), |ui| {
                             ui.set_width(width);
                             ui.spacing_mut().item_spacing.y = 3.0;
                             ui.add(egui::Label::new(RichText::new(name).strong().size(14.0).color(INK)).truncate());
                             let detail = m.tagline(&self.state.language);
                             ui.add(egui::Label::new(RichText::new(detail).size(12.0).color(MUTED)).truncate())
                                 .on_hover_text(m.description(&self.state.language));
+                            ui.add(egui::Label::new(RichText::new(&size).size(12.0).color(INK)).truncate())
+                                .on_hover_text(size);
                         });
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if let Some((p, desc)) = self.updater.get_progress(id) {

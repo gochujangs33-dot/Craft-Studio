@@ -42,6 +42,7 @@ impl Launcher {
                     (Tab::Launcher, Filter::All, "▦", if ko { "설치된 앱" } else { "Installed" }, Some(installed)),
                     (Tab::Available, Filter::All, "↓", if ko { "미설치 앱" } else { "Not installed" }, Some(self.entries.len() - installed)),
                     (Tab::Launcher, Filter::Running, "▶", if ko { "실행 중" } else { "Running" }, Some(running)),
+                    (Tab::Models, Filter::All, "◫", if ko { "AI 모델 관리" } else { "AI Models" }, None),
                     (Tab::Licenses, Filter::All, "◈", if ko { "라이선스" } else { "Licenses" }, None),
                 ];
                 for (tab, filter, icon, label, badge) in pages {
