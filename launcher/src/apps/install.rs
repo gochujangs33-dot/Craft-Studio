@@ -26,6 +26,14 @@ pub struct AppEntry {
     pub save_dir: PathBuf,
 }
 
+pub fn installed_executable(dir: &Path, meta: &AppMeta) -> Option<PathBuf> {
+    if crate::ai::pack(&meta.id).is_some() {
+        crate::ai::installed(dir, &meta.id)
+    } else {
+        detect_exe(dir, &meta.id, meta.exe.as_deref(), false)
+    }
+}
+
 pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path, roots: &HashMap<String, PathBuf>) -> Vec<AppEntry> {
     let custom_base = find_custom_apps_dir(exe_dir);
 
@@ -97,12 +105,7 @@ pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path, 
             }
         }
         for cand in candidates {
-            let found = if crate::ai::pack(&meta.id).is_some() {
-                crate::ai::installed(&cand, &meta.id)
-            } else {
-                detect_exe(&cand, &meta.id, meta.exe.as_deref(), false)
-            };
-            if let Some(found_exe) = found {
+            if let Some(found_exe) = installed_executable(&cand, meta) {
                 official_exe = Some(found_exe);
                 official_dir = cand.clone();
                 found_dir = Some(cand);

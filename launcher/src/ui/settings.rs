@@ -155,55 +155,46 @@ impl Launcher {
     }
 
     fn set_saves_dir(&mut self, new_path: PathBuf) {
-        if self.entries.iter().any(|e| apps::overlaps(&new_path, &e.dir)) || apps::overlaps(&new_path, &self.ai_root()) {
-            self.toast(if self.is_ko() { "설치 폴더와 겹치지 않는 위치를 선택하세요." } else { "Choose a folder separate from installations." }, ERR);
-            return;
-        }
-        if let Err(e) = std::fs::create_dir_all(&new_path) {
-            let msg = if self.is_ko() {
-                format!("폴더를 생성하거나 접근할 수 없습니다: {e}")
-            } else {
-                format!("Failed to access or create directory: {e}")
-            };
-            self.toast(msg, ERR);
-            return;
-        }
-        self.saves_dir = new_path.clone();
-        self.saves_dir_input = new_path.to_string_lossy().to_string();
-        self.state.custom_saves_dir = Some(self.saves_dir_input.clone());
-        self.state.save();
-        self.saved_state = self.state.clone();
-
-        for e in &mut self.entries {
-            let app_save = self.saves_dir.join(e.meta.name());
-            let _ = std::fs::create_dir_all(&app_save);
-            e.save_dir = app_save;
-        }
-        let msg = if self.is_ko() {
-            format!("작업 파일 저장 위치를 변경했습니다: {}", self.saves_dir.display())
-        } else {
-            format!("Saved files folder updated: {}", self.saves_dir.display())
-        };
-        self.toast(msg, OK);
+        self.apply_saves_dir(Some(new_path));
     }
 
     fn reset_saves_dir(&mut self) {
-        let def = apps::find_saves_dir(&self.exe_dir);
-        self.saves_dir = def.clone();
-        self.saves_dir_input = def.to_string_lossy().to_string();
-        self.state.custom_saves_dir = None;
-        self.state.save();
-        self.saved_state = self.state.clone();
+        self.apply_saves_dir(None);
+    }
 
+    fn apply_saves_dir(&mut self, path: Option<PathBuf>) {
+        let new_path = path.clone().unwrap_or_else(|| apps::find_saves_dir(&self.exe_dir));
+        if !new_path.is_absolute() || new_path.components().any(|part| part == std::path::Component::ParentDir)
+            || apps::overlaps(&new_path, &self.custom_apps_dir)
+            || self.entries.iter().any(|e| apps::overlaps(&new_path, &e.dir))
+            || apps::overlaps(&new_path, &self.ai_root())
+        {
+            self.toast(if self.is_ko() { "앱, 수정본, AI 모델과 겹치지 않는 절대 경로를 선택하세요." }
+                else { "Choose an absolute path separate from apps, mods and AI models." }, ERR);
+            return;
+        }
+        if std::fs::create_dir_all(&new_path).is_err() || !apps::is_dir_writable(&new_path) {
+            self.toast(if self.is_ko() { "작업 폴더에 쓸 수 없습니다." } else { "Cannot write to the project folder." }, ERR);
+            return;
+        }
+        let mut next = self.state.clone();
+        next.custom_saves_dir = path.map(|p| p.to_string_lossy().into_owned());
+        if let Err(msg) = self.commit_paths(next) {
+            self.toast(msg, ERR);
+            return;
+        }
+        self.saves_dir = new_path;
+        self.saves_dir_input = self.saves_dir.display().to_string();
         for e in &mut self.entries {
-            let app_save = self.saves_dir.join(e.meta.name());
-            let _ = std::fs::create_dir_all(&app_save);
-            e.save_dir = app_save;
+            e.save_dir = self.saves_dir.join(e.meta.name());
+            if e.exe.is_some() {
+                let _ = std::fs::create_dir_all(&e.save_dir);
+            }
         }
         let msg = if self.is_ko() {
-            "작업 파일 저장 위치를 기본값으로 초기화했습니다."
+            format!("작업 파일 저장 위치를 변경했습니다. {}", self.saves_dir.display())
         } else {
-            "Reset saved files folder to default."
+            format!("Project folder changed to {}", self.saves_dir.display())
         };
         self.toast(msg, OK);
     }

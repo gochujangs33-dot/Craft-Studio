@@ -3,7 +3,7 @@ use std::{fs, io, path::Path};
 
 const OWNER: &str = ".artcraft-install";
 
-pub fn owned_install(dir: &Path, id: &str) -> bool {
+pub fn direct_install_dir(dir: &Path, id: &str) -> bool {
     dir.file_name() == Some(id.as_ref())
         && dir
             .parent()
@@ -12,7 +12,10 @@ pub fn owned_install(dir: &Path, id: &str) -> bool {
                 dir.canonicalize()
                     .is_ok_and(|target| target == base.join(id))
             })
-        && fs::read_to_string(dir.join(OWNER)).is_ok_and(|s| s == id)
+}
+
+pub fn owned_install(dir: &Path, id: &str) -> bool {
+    direct_install_dir(dir, id) && fs::read_to_string(dir.join(OWNER)).is_ok_and(|s| s == id)
 }
 
 pub fn prepare_install(dir: &Path, id: &str, external: bool) -> io::Result<()> {

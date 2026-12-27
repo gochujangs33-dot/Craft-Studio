@@ -1,8 +1,8 @@
 {
     "suite": "ArtCraft Studio",
-    "launcher_version": "1.0.16",
+    "launcher_version": "1.0.17",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-12-26T16:35:37Z",
+    "updated_at": "2026-12-27T22:47:10Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",

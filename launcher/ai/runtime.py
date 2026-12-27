@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 
@@ -45,6 +46,30 @@ def checked_path(root, relative):
     return path
 
 
+def require_space(root, needed):
+    if needed and shutil.disk_usage(root).free < needed + 256_000_000:
+        raise OSError(
+            "Insufficient free space / 저장 공간 부족 (%.2f GB + 256 MB)"
+            % (needed / 1e9)
+        )
+
+
+def reuse_weight(root, peer, path, record):
+    """Only create a new name for a verified weight. Repairs always replace, never edit."""
+    if not peer or path.suffix != ".safetensors" or path.exists():
+        return False
+    try:
+        source = checked_path(checked_path(root, peer), record["path"])
+        if not verify(source, record):
+            return False
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.link(source, path)
+        return True
+    except (OSError, ValueError):
+        # External drives such as exFAT may not support hard links.
+        return False
+
+
 def fetch(url, path, record, progress):
     partial = checked_path(path.parent, path.name + ".partial")
     offset = partial.stat().st_size if partial.is_file() else 0
@@ -59,6 +84,9 @@ def fetch(url, path, record, progress):
         urllib.request.Request(url, headers=headers), timeout=90
     ) as response:
         if response.status == 200:
+            if offset:
+                # Preserve the partial file if space has run out while waiting for the server.
+                require_space(path.parent, record["size"] - offset)
             offset = 0
         elif response.status != 206 or not response.headers.get(
             "Content-Range", ""
@@ -78,7 +106,7 @@ def fetch(url, path, record, progress):
     partial.replace(path)
 
 
-def install(root, model, source="https://huggingface.co"):
+def install(root, model, source="https://huggingface.co", *, reuse=None):
     folder = checked_path(root, model["id"])
     folder.mkdir(exist_ok=True)
     stamp = checked_path(folder, ".verified")
@@ -89,19 +117,18 @@ def install(root, model, source="https://huggingface.co"):
     missing = []
     for f in files:
         path = checked_path(folder, f["path"])
-        if verify(path, f):
-            done += f["size"]
-        else:
+        if not verify(path, f):
             partial = checked_path(folder, f["path"] + ".partial")
             count = partial.stat().st_size if partial.is_file() else 0
-            missing.append(
-                (path, f, f["size"] - count if count < f["size"] else f["size"])
-            )
-    need = sum(item[2] for item in missing)
-    if need and shutil.disk_usage(root).free < need + 256_000_000:
-        raise OSError(
-            "Insufficient free space / 저장 공간 부족 (%.2f GB + 256 MB)" % (need / 1e9)
-        )
+            if count == f["size"] and verify(partial, f):
+                partial.replace(path)
+            elif count or not reuse_weight(root, (reuse or {}).get(f["path"]), path, f):
+                missing.append(
+                    (path, f, f["size"] - count if count < f["size"] else f["size"])
+                )
+                continue
+        done += f["size"]
+    require_space(root, sum(item[2] for item in missing))
     for path, f, _ in missing:
         path.parent.mkdir(parents=True, exist_ok=True)
         url = f"{source}/{model['repo']}/resolve/{model['revision']}/{f['path']}"
@@ -156,6 +183,17 @@ def setup(root):
 
 
 def render(root, model, job, *, test_size=None):
+    if model["id"] == "wan1" and job.get("mask") and not job.get("video"):
+        raise ValueError(
+            "Select a source video for the mask / 마스크에 사용할 원본 영상이 필요합니다"
+        )
+    for key in ("image", "video", "mask"):
+        if job.get(key) and not Path(job[key]).is_file():
+            raise FileNotFoundError(job[key])
+    output = Path(job["output"])
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if output.exists():
+        raise FileExistsError(output)
     os.environ.update(
         HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1"
     )
@@ -164,7 +202,7 @@ def render(root, model, job, *, test_size=None):
     from diffusers.utils import export_to_video
     from PIL import Image, ImageOps
 
-    folder = root / model["id"]
+    folder = checked_path(root, model["id"])
     if (folder / ".verified").read_text() != model["revision"]:
         raise ValueError("Model requires verification")
     for f in model["files"]:
@@ -246,7 +284,15 @@ def render(root, model, job, *, test_size=None):
         callback_on_step_end=progress,
         **kwargs,
     )
-    export_to_video(result.frames[0], job["output"], fps=fps)
+    # A failed encoder must not leave a partial MP4 among the user's finished videos.
+    with tempfile.TemporaryDirectory(dir=output.parent) as staging:
+        video = Path(staging) / "render.mp4"
+        export_to_video(result.frames[0], str(video), fps=fps)
+        if not video.is_file() or video.stat().st_size == 0:
+            raise OSError("Video export failed")
+        if output.exists():
+            raise FileExistsError(output)
+        video.rename(output)
 
 
 def main():
@@ -268,7 +314,7 @@ def main():
     if job["action"] == "setup":
         setup(root)
     elif job["action"] == "install":
-        install(root, job["model"])
+        install(root, job["model"], reuse=job.get("reuse"))
     elif job["action"] == "render":
         render(root, job["model"], job)
 

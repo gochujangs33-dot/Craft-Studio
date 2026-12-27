@@ -95,11 +95,40 @@ impl State {
     }
 
     pub fn save(&self) {
-        let dir = data_dir();
-        let _ = std::fs::create_dir_all(&dir);
-        if let Ok(s) = serde_json::to_string_pretty(self) {
-            let _ = std::fs::write(dir.join("state.json"), s);
+        if let Err(err) = self.try_save() {
+            log(&format!("Could not save launcher settings: {err}"));
         }
+    }
+
+    pub fn try_save(&self) -> std::io::Result<()> {
+        self.write_to(&data_dir())
+    }
+
+    fn write_to(&self, dir: &Path) -> std::io::Result<()> {
+        // A failed write (e.g. a full drive) must leave the previous location map readable.
+        std::fs::create_dir_all(dir)?;
+        let mut file = tempfile::NamedTempFile::new_in(dir)?;
+        serde_json::to_writer_pretty(&mut file, self)?;
+        file.as_file().sync_all()?;
+        file.persist(dir.join("state.json"))?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn replaces_old_settings_without_leaving_temporary_files() {
+        let root = tempfile::tempdir().unwrap();
+        let mut state = State::default();
+        state.write_to(root.path()).unwrap();
+        state.install_roots.insert("editor".into(), root.path().join("외장 SSD"));
+        state.write_to(root.path()).unwrap();
+        let saved = std::fs::read(root.path().join("state.json")).unwrap();
+        assert!(serde_json::from_slice::<State>(&saved).unwrap() == state);
+        assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 1);
     }
 }
 

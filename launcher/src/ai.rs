@@ -64,7 +64,7 @@ pub struct Model {
     license: String,
     files: Vec<File>,
 }
-#[derive(Deserialize, Serialize)]
+#[derive(Deserialize, Serialize, PartialEq)]
 struct File {
     path: String,
     size: u64,
@@ -78,6 +78,26 @@ pub fn models() -> &'static [Model] {
 impl Model {
     pub fn bytes(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
+    }
+    // Keep mutable configuration files independent. Only reuse identical pinned weights.
+    fn shared_weights<'a>(&'a self, other: &'a Model) -> impl Iterator<Item = &'a File> {
+        self.files.iter().filter(move |f| {
+            self.id != other.id && f.path.ends_with(".safetensors") && other.files.contains(f)
+        })
+    }
+
+    pub fn shared_bytes(&self, other: &Model) -> u64 {
+        self.shared_weights(other).map(|f| f.size).sum()
+    }
+
+    pub fn install_job(&self, root: &Path) -> serde_json::Value {
+        let mut reuse = std::collections::HashMap::new();
+        for other in models().iter().filter(|m| m.id != self.id && m.ready(root)) {
+            for file in self.shared_weights(other) {
+                reuse.insert(&file.path, &other.id);
+            }
+        }
+        serde_json::json!({"action":"install", "model":self, "reuse":reuse})
     }
     pub fn ready(&self, root: &Path) -> bool {
         let folder = root.join(&self.id);
@@ -202,6 +222,20 @@ fn worker(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_matching_binary_weights_are_shared_in_both_directions() {
+        let catalog = models();
+        for (a, b) in [(&catalog[0], &catalog[1]), (&catalog[1], &catalog[0])] {
+            assert_eq!(a.shared_bytes(b), 11_361_851_208);
+            assert_eq!(a.shared_weights(b).count(), 3);
+            let dir = tempfile::tempdir().unwrap();
+            assert!(a.install_job(dir.path())["reuse"]
+                .as_object()
+                .unwrap()
+                .is_empty());
+        }
+    }
 
     #[test]
     fn isolated_worker_handles_unicode_and_does_not_fetch_other_models() {
