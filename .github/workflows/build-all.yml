@@ -10,7 +10,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: d698605f9b7ef1b8a523a9d7ed88d942997d6601
+          ref: cb32e8d14e3276e3b0008a0421080eb9da67fe85
           persist-credentials: false
 
       - name: Install Rust toolchain for Apple Silicon and Intel
@@ -57,7 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: d698605f9b7ef1b8a523a9d7ed88d942997d6601
+          ref: cb32e8d14e3276e3b0008a0421080eb9da67fe85
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -72,7 +72,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: d698605f9b7ef1b8a523a9d7ed88d942997d6601
+          ref: cb32e8d14e3276e3b0008a0421080eb9da67fe85
           persist-credentials: false
 
       - uses: actions/setup-node@v4

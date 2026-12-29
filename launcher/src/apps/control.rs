@@ -97,19 +97,19 @@ pub fn get_app_control_port(id: &str) -> Option<u16> {
 /// ("os error 10048") and run without any control channel.
 pub fn instance_control_port(id: &str) -> Option<u16> {
     let fixed = get_app_control_port(id)?;
-    if port_is_free(fixed) {
-        return Some(fixed);
+    let selected = choose_control_port(fixed, bind_port)?;
+    if selected != fixed {
+        log(&format!("{id}: control port {fixed} is in use, giving this instance port {selected}"));
     }
-    let alt = std::net::TcpListener::bind(("127.0.0.1", 0))
-        .and_then(|l| l.local_addr())
-        .map(|a| a.port())
-        .ok()?;
-    log(&format!("{id}: control port {fixed} is in use, giving this instance port {alt}"));
-    Some(alt)
+    Some(selected)
 }
 
-fn port_is_free(port: u16) -> bool {
-    std::net::TcpListener::bind(("127.0.0.1", port)).is_ok()
+fn choose_control_port(fixed: u16, mut bind: impl FnMut(u16) -> Option<u16>) -> Option<u16> {
+    bind(fixed).or_else(|| bind(0))
+}
+
+fn bind_port(port: u16) -> Option<u16> {
+    std::net::TcpListener::bind(("127.0.0.1", port)).ok()?.local_addr().ok().map(|addr| addr.port())
 }
 
 /// Folder Craft apps may read and write through automation (control RPC / MCP): the
@@ -149,21 +149,24 @@ mod tests {
 
     #[test]
     fn busy_fixed_port_falls_back_to_a_free_one() {
-        // Free fixed port -> the fixed port itself.
         let fixed = get_app_control_port("materialcraft").unwrap();
-        let guard = std::net::TcpListener::bind(("127.0.0.1", fixed));
-        if guard.is_err() {
-            return; // something else on this machine already holds it; nothing to assert
-        }
-        drop(guard);
-        assert_eq!(instance_control_port("materialcraft"), Some(fixed));
+        // Test fixed-port preference without dropping a listener and racing other processes.
+        assert_eq!(choose_control_port(fixed, Some), Some(fixed));
+        let mut tried = Vec::new();
+        let selected = choose_control_port(fixed, |port| {
+            tried.push(port);
+            (port == 0).then_some(50123)
+        });
+        assert_eq!(tried, [fixed, 0]);
+        assert_eq!(selected, Some(50123));
+        assert_eq!(choose_control_port(fixed, |_| None), None);
 
-        // Occupied fixed port (another window of the app) -> a different, bindable port.
-        let _held = std::net::TcpListener::bind(("127.0.0.1", fixed)).unwrap();
-        let alt = instance_control_port("materialcraft").unwrap();
-        assert_ne!(alt, fixed);
-        assert!(port_is_free(alt));
-
+        // Hold a real busy loopback port throughout the fallback probe.
+        let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let busy = held.local_addr().unwrap().port();
+        let other = choose_control_port(busy, bind_port).unwrap();
+        assert_ne!(other, busy);
+        assert_ne!(other, 0);
         assert_eq!(instance_control_port("not-a-craft-app"), None);
     }
 
