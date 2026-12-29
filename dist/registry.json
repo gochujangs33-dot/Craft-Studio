@@ -619,6 +619,30 @@
         "windows": 54405,
         "macos": 54405
       }
+    },
+    {
+      "id": "cardcraft",
+      "prefix": "Card",
+      "group": "new",
+      "order": 24,
+      "tagline": "Offline card news editor • images and slideshows",
+      "tagline_ko": "카드뉴스 제작 · 한글 글꼴 35종 · 이미지와 영상 저장",
+      "like": "ArtCraft Studio · Offline editor",
+      "like_ko": "ArtCraft Studio · 오프라인 편집기",
+      "desc_en": "Install once and open in your browser. Save a .cardcraft project before moving the app or clearing browser data.",
+      "desc_ko": "한 번 설치한 뒤 브라우저에서 오프라인으로 사용합니다. 설치 위치나 브라우저를 바꾸기 전에 파일 → 프로젝트 저장으로 .cardcraft 파일을 보관하세요.",
+      "accent": "#62EDBC",
+      "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
+      "website": "https://github.com/gochujangs33-dot/Craft-Studio/tree/main/CardCraft",
+      "license": "Apache-2.0",
+      "extensions": [],
+      "bundle_files": [
+        "CardCraft.html"
+      ],
+      "install_bytes": {
+        "windows": 26544450,
+        "macos": 26544450
+      }
     }
   ]
 }

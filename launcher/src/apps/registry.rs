@@ -66,6 +66,11 @@ fn deserialize_app_id<'de, D: serde::Deserializer<'de>>(de: D) -> Result<String,
 }
 
 impl AppMeta {
+    /// Bundled studios and the signed-off HTML package never use upstream executable installers.
+    pub fn managed_by_launcher(&self) -> bool {
+        self.id == crate::cardcraft::ID || crate::ai::pack(&self.id).is_some()
+    }
+
     pub fn name(&self) -> String {
         if let Some(ref n) = self.name {
             n.clone()
@@ -140,7 +145,7 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
                         }
                     }
                 }
-                for extra in bundled.apps.into_iter().filter(|a| crate::ai::pack(&a.id).is_some()) {
+                for extra in bundled.apps.into_iter().filter(|a| a.managed_by_launcher()) {
                     if r.apps.iter().any(|a| a.id == "photocraft") && !r.apps.iter().any(|a| a.id == extra.id) {
                         r.apps.push(extra);
                     }

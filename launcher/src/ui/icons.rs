@@ -3,6 +3,7 @@
 use super::*;
 
 pub(super) const ICONS: &[(&str, &[u8])] = &[
+    ("cardcraft", include_bytes!("../../assets/icons/cardcraft.png")),
     ("photocraft", include_bytes!("../../assets/icons/photocraft.png")),
     ("vectorcraft", include_bytes!("../../assets/icons/vectorcraft.png")),
     ("filmcraft", include_bytes!("../../assets/icons/filmcraft.png")),

@@ -26,6 +26,8 @@ for bundle in "$app" "$tmp/unzipped/ArtCraftStudio.app"; do
     test ! -e "$bundle/Contents/Resources/apps"
     test ! -e "$bundle/Contents/Resources/SavedFiles"
     test ! -e "$bundle/Contents/Resources/custom_apps"
+    test -s "$bundle/Contents/Resources/LICENSES/cardcraft-LICENSE"
+    test -s "$bundle/Contents/Resources/LICENSES/cardcraft-NOTICE"
     test -s "$bundle/Contents/Resources/LICENSES/photocraft-LICENSE-MIT"
     test -s "$bundle/Contents/Resources/LICENSES/screentogif-LICENSE.txt"
 done
@@ -40,7 +42,7 @@ for ((i=0; i<40; i++)); do
     if ! kill -0 "$pid" 2>/dev/null; then break; fi
     sleep 0.5
 done
-if ! grep -q "launcher started;.*total apps = 22" "$log"; then
+if ! grep -q "launcher started;.*total apps = 23" "$log"; then
     cat "$tmp/stdout"
     exit 1
 fi
@@ -48,4 +50,4 @@ sleep 3
 kill -0 "$pid"
 test ! -e "$HOME/Library/Application Support/ArtCraftStudio/apps/photocraft"
 codesign --verify --deep --strict "$app"
-echo "Verified DMG, universal ZIP, updater, clean launcher startup and 22 apps on $(uname -m)."
+echo "Verified DMG, universal ZIP, updater, clean launcher startup and 23 apps on $(uname -m)."

@@ -5,4 +5,7 @@
 *.toml text eol=lf
 *.rs text eol=lf
 *.md text eol=lf
+CardCraft/** text=auto eol=lf
+CardCraft/assets/*.png binary
+licenses/cardcraft-* text eol=lf
 *.ps1 text eol=crlf

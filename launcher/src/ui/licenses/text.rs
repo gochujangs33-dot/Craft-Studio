@@ -5,7 +5,13 @@ use super::*;
 impl Launcher {
     pub(super) fn load_license_text(ko: bool, exe_dir: &Path, id: &str, lic_label: &str, app_dir: &Path) -> String {
         let mut out = String::new();
-        let summary = if id == "solidcraft" {
+        let summary = if id == "cardcraft" {
+            if ko {
+                "CardCraft 자체 코드 · Apache-2.0\n한글 글꼴 35종 · SIL OFL 1.1\nLucide/Feather 아이콘 · ISC 및 MIT\nfflate · MIT\n커피 예시 사진은 AI로 생성했습니다. 외부 구성요소의 권리 및 고지는 아래 원문을 따릅니다."
+            } else {
+                "CardCraft code · Apache-2.0\n35 Korean fonts · SIL OFL 1.1\nLucide/Feather · ISC and MIT\nfflate · MIT\nThe sample coffee photo was AI-generated. See the original notices below."
+            }
+        } else if id == "solidcraft" {
             if ko {
                 "• 코드 라이선스: MIT 또는 Apache-2.0 중 선택 가능 (개인·기업 상업적 사용/수정/재배포 허용)\n\
                  • 브랜드 라이선스(LICENSE-BRAND): SolidCraft 이름·로고·앱 아이콘·UI 아이콘 아트워크는 별도 브랜드 조항이 적용됩니다.\n\

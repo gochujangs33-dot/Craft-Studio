@@ -287,6 +287,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let reg: Registry = serde_json::from_str(include_str!("../../../registry.json")).unwrap();
         for (id, label, file) in [
+            ("cardcraft", "Apache-2.0", "cardcraft-LICENSE"),
             ("subtitleedit", "MIT", "subtitleedit-LICENSE"),
             ("screentogif", "MS-PL", "screentogif-LICENSE.txt"),
         ] {
@@ -298,7 +299,15 @@ mod tests {
             for ko in [true, false] {
                 let text = Launcher::load_license_text(ko, root, id, label, &root.join("absent"));
                 assert!(text.contains(original.trim()));
-                assert!(!text.contains("Apache-2.0"));
+                assert_eq!(text.contains("Apache-2.0"), label == "Apache-2.0");
+                if id == "cardcraft" {
+                    let notices = include_str!("../../../licenses/cardcraft-NOTICE");
+                    assert!(text.contains(notices.trim()));
+                    assert_eq!(notices.matches("@fontsource/").count(), 34);
+                    for marker in ["pretendard/dist/LICENSE.txt", "lucide-static/LICENSE", "fflate/LICENSE"] {
+                        assert!(text.contains(marker));
+                    }
+                }
             }
         }
     }

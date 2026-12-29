@@ -126,7 +126,7 @@ impl Launcher {
                             ui.close_menu();
                         }
                     }
-                    if crate::ai::pack(&e.meta.id).is_none() {
+                    if !e.meta.managed_by_launcher() {
                         let upd_txt = if ko { format!("⟲  {} 업데이트", e.meta.name()) } else { format!("⟲  Update {}", e.meta.name()) };
                         let mod_tip = if ko { "수정본 보호를 위해 업데이트가 비활성화됩니다." } else { "Updates are disabled to protect your custom build." };
                         if !e.meta.web_app && ui.add_enabled(self.can_update(e), egui::Button::new(upd_txt)).on_disabled_hover_text(mod_tip).clicked() {
@@ -210,6 +210,8 @@ impl Launcher {
             );
         } else {
             let label = match (e.meta.web_app, ko) {
+                (_, true) if e.meta.id == crate::cardcraft::ID && !e.is_custom_mod => "브라우저에서 열기",
+                (_, false) if e.meta.id == crate::cardcraft::ID && !e.is_custom_mod => "Open in browser",
                 (false, true) => "▶  실행",
                 (false, false) => "▶  Launch",
                 (true, true) => "웹 앱 열기",

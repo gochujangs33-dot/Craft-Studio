@@ -252,6 +252,13 @@ impl Launcher {
                 (_, true) => "앱별 하위 폴더에 설치합니다. AI 모델은 별도로 선택해 받으세요.",
                 (_, false) => "Each app gets a subfolder. AI models are installed separately.",
             });
+            if self.locations.ids.iter().any(|id| id == crate::cardcraft::ID) {
+                ui.label(if ko {
+                    "CardCraft는 기본 브라우저에서 열립니다. 위치 변경 전 편집기의 파일 → 프로젝트 저장으로 작업을 보관하세요."
+                } else {
+                    "CardCraft opens in your browser. Use File → Save project before switching folders."
+                });
+            }
             if copying {
                 ui.spinner();
                 return;

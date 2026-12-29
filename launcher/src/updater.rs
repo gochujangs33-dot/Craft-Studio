@@ -16,7 +16,7 @@ mod versions;
 mod tests;
 
 pub(crate) use network::fetch_url_string;
-use network::silent_command;
+pub(crate) use network::silent_command;
 pub use versions::{is_newer, pending_update, UpdateSource};
 
 /// The suite repository: its `version.json` lists the versions the user has published ("my GitHub").

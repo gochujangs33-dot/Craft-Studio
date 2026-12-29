@@ -1,8 +1,8 @@
 {
     "suite": "ArtCraft Studio",
-    "launcher_version": "1.0.17",
+    "launcher_version": "1.0.18",
     "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-    "updated_at": "2026-12-27T22:47:10Z",
+    "updated_at": "2026-12-29T02:45:58Z",
     "apps": {
         "photocraft": {
             "name": "PhotoCraft",
@@ -108,6 +108,14 @@
             "name": "ScreenToGif",
             "version": "2.43.2",
             "asset": "ScreenToGif.2.43.2.Portable.x64.zip"
+        },
+        "cardcraft": {
+            "name": "CardCraft",
+            "version": "1.0.0",
+            "release": "v1.0.18",
+            "asset": "CardCraft.html",
+            "bytes": 26544450,
+            "sha256": "7d4d25d68244e29b266e96f24ad0284d973919a4edbc2fa27ee27b91bd4fa5dc"
         }
     }
 }
