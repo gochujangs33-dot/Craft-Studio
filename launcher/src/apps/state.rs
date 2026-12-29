@@ -53,11 +53,19 @@ impl Default for State {
     }
 }
 
+// Each test runs in a separate thread. A process-wide test profile allowed unrelated
+// launchers to race while replacing state.json, especially on Windows.
+#[cfg(test)]
 pub fn data_dir() -> PathBuf {
-    // Tests must never touch the real profile (control token, state.json, launcher log).
-    if cfg!(test) {
-        return std::env::temp_dir().join(format!("ArtCraftStudio-test-{}", std::process::id()));
+    thread_local! {
+        static PROFILE: tempfile::TempDir = tempfile::Builder::new()
+            .prefix("ArtCraftStudio-test-").tempdir().expect("create test profile");
     }
+    PROFILE.with(|dir| dir.path().to_path_buf())
+}
+
+#[cfg(not(test))]
+pub fn data_dir() -> PathBuf {
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA")
@@ -118,6 +126,18 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parallel_test_launchers_do_not_share_settings() {
+        let state = State { language: "en".into(), ..State::default() };
+        state.try_save().unwrap();
+        let other = std::thread::spawn(|| {
+            State::default().try_save().unwrap();
+            data_dir()
+        }).join().unwrap();
+        assert_ne!(data_dir(), other);
+        assert_eq!(State::load().language, "en");
+    }
 
     #[test]
     fn replaces_old_settings_without_leaving_temporary_files() {
