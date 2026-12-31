@@ -1,0 +1,46 @@
+{
+  "photocraft": {
+    "version": "0.25.0",
+    "windows": "02b8f66fe19fbb1f60e7d2754c1edd085d89cc8b0b275e1d56b384235621b9e5",
+    "macos": "d12736c12a3a2b8b6631437cef6f0317d7451f70b9eac14d2d82d95f8fe93c37"
+  },
+  "vectorcraft": {
+    "version": "0.27.0",
+    "windows": "266fddfe5984af7d2d67183237dae39714e0439e0dcc752afadce85b6728f1e3",
+    "macos": "7a6e45b3fe405626eedc7410525520034ab9d38d00c7cbfc7d8f9a8445737f52"
+  },
+  "lightcraft": {
+    "version": "0.24.0",
+    "windows": "c5e574d2b5740d30c55ae7b29ebeb6f2adaf0d97d76cd411c7b24b4f3256158b",
+    "macos": "f8380c7fade46c69812e5a6e338481cbd492ead479fcacf48087a82023625602"
+  },
+  "effectcraft": {
+    "version": "0.27.0",
+    "windows": "304bb6a717a4776baaa6aebe8356d669fae64ba3e029f831bec70584c08bcb23",
+    "macos": "1ff04409250ba20bdab792b2c903bf5bb1d34f97554950980e000dd1f54ed40c"
+  },
+  "designcraft": {
+    "version": "0.23.0",
+    "windows": "e03b9799bfb778c29c17e7fa39c3763095597701bc243fd988bfda85900a0f47",
+    "macos": "6a9480ac3f2366fb10fc6c6adfa3df12ffe99981cd3c44d817b0a47e52bd2a75"
+  },
+  "wordcraft": {
+    "version": "0.22.0",
+    "windows": "a1776c0ae0f90b652f9a9d2c1a8c25badd793ba0bc1ca4f2f2d63b35755451c6",
+    "macos": "b5814da59156c426652a74c939b60f925cda56da71b61d594e28c1e625a9f437"
+  },
+  "deckcraft": {
+    "version": "0.21.0",
+    "windows": "9944088af847e7a94fba365bc5665849037db074f34556d161e3612ceb1a1661",
+    "macos": "7f1dc6aa65dc8f5bce734c2b322a978c11e951830fd3d0ccf06d6b993ba31609"
+  },
+  "solidcraft": {
+    "version": "0.78.0",
+    "windows": "37472579d5b420fda8c3d3e1e2ad25f6217faca33926dc566b4d5430f6ccb1d1",
+    "macos": "0a5428b46a8ecfd7ddaba6b03f370d1cac5e93eed70b06b47cce3c0b948c649d"
+  },
+  "screentogif": {
+    "version": "2.43.4",
+    "windows": "4681fa7c0b6df37c63d663e79b9a83c7661da02ea977d8c63e84b75d42e3b06d"
+  }
+}

@@ -1,0 +1,182 @@
+{
+  "groups": [
+    {
+      "name": "Genre",
+      "options": [
+        {
+          "label": "Drama",
+          "text": " from a drama"
+        },
+        {
+          "label": "Noir",
+          "text": " from a film noir"
+        },
+        {
+          "label": "Comedy",
+          "text": " from a comedy"
+        },
+        {
+          "label": "Horror",
+          "text": " from a horror film"
+        },
+        {
+          "label": "Action",
+          "text": " from an action film"
+        },
+        {
+          "label": "Epic",
+          "text": " from an epic"
+        },
+        {
+          "label": "Sci-fi",
+          "text": " from a science-fiction film"
+        },
+        {
+          "label": "Western",
+          "text": " from a western"
+        }
+      ]
+    },
+    {
+      "name": "Era",
+      "options": [
+        {
+          "label": "1920s",
+          "text": " set in the 1920s"
+        },
+        {
+          "label": "1950s",
+          "text": " set in the 1950s"
+        },
+        {
+          "label": "1960s",
+          "text": " set in the 1960s"
+        },
+        {
+          "label": "1970s",
+          "text": " set in the 1970s"
+        },
+        {
+          "label": "1980s",
+          "text": " set in the 1980s"
+        },
+        {
+          "label": "1990s",
+          "text": " set in the 1990s"
+        },
+        {
+          "label": "2000s",
+          "text": " set in the 2000s"
+        },
+        {
+          "label": "Present day",
+          "text": " set in the present day"
+        },
+        {
+          "label": "Future",
+          "text": " set in the near future"
+        }
+      ]
+    },
+    {
+      "name": "Lighting",
+      "options": [
+        {
+          "label": "Auto",
+          "text": "cinematic lighting"
+        },
+        {
+          "label": "Silhouette",
+          "text": "the subject in silhouette against a bright background"
+        },
+        {
+          "label": "Practicals",
+          "text": "lit only by practical lamps visible in the scene"
+        },
+        {
+          "label": "Window",
+          "text": "soft daylight from a single window at the side"
+        },
+        {
+          "label": "Overhead",
+          "text": "a hard light falling from straight above, deep shadows under the brow"
+        },
+        {
+          "label": "Backlight",
+          "text": "a strong light behind the subject, a glowing rim and flare"
+        },
+        {
+          "label": "Soft cross",
+          "text": "two soft lights crossing from opposite sides"
+        },
+        {
+          "label": "Low key",
+          "text": "low-key lighting, mostly shadow, one small key light"
+        },
+        {
+          "label": "Neon",
+          "text": "colored light from neon signs, magenta and cyan"
+        }
+      ]
+    },
+    {
+      "name": "Color palette",
+      "options": [
+        {
+          "label": "Auto",
+          "text": "natural color science"
+        },
+        {
+          "label": "Teal and orange",
+          "text": "teal shadows and warm orange skin tones"
+        },
+        {
+          "label": "Bleach bypass",
+          "text": "desaturated, high-contrast bleach-bypass color"
+        },
+        {
+          "label": "Warm amber",
+          "text": "warm amber and brown tones"
+        },
+        {
+          "label": "Cold blue",
+          "text": "cold blue and steel-gray tones"
+        },
+        {
+          "label": "Emerald and gold",
+          "text": "deep emerald greens with gold highlights"
+        },
+        {
+          "label": "Pastel",
+          "text": "soft pastel colors, low contrast"
+        },
+        {
+          "label": "Neon night",
+          "text": "saturated magenta, cyan and violet"
+        },
+        {
+          "label": "Faded film",
+          "text": "faded film colors with lifted blacks"
+        },
+        {
+          "label": "Monochrome",
+          "text": "black and white"
+        },
+        {
+          "label": "Sepia",
+          "text": "sepia-toned"
+        },
+        {
+          "label": "Crimson",
+          "text": "deep crimson reds against black"
+        },
+        {
+          "label": "Earth tones",
+          "text": "earthy ochre, olive and rust tones"
+        }
+      ]
+    }
+  ],
+  "plans": [],
+  "notice": "Selected and reformatted by ArtCraft from Freefield (MIT) presets."
+}

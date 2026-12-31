@@ -1,0 +1,34 @@
+# Rust build outputs
+/launcher/target/
+**/target/
+
+# Distribution artifacts & downloaded apps (fetch via scripts/fetch-apps.ps1)
+/apps/
+/dist/apps/
+/SavedFiles/
+/dist/SavedFiles/
+/dist/custom_apps/
+/dist/ArtCraftStudio.exe*
+/dist/ArtCraftStudio.app/
+/dist/LICENSES/
+
+# Package outputs & temp caches
+/release/
+/.cache/
+/scratch/
+*.log
+__pycache__/
+*.pyc
+/dist/LICENSE
+/dist/THIRD_PARTY_NOTICES.md
+
+# Local workspace configurations & status caches
+.mcp.json*
+launcher/.mcp.json*
+.upstream_status.json
+script.json
+
+# Windows / OS metadata
+Thumbs.db
+desktop.ini
+.DS_Store

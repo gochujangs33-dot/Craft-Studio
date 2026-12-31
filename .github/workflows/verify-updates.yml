@@ -1,0 +1,133 @@
+name: ArtCraft stable package verification
+on:
+  push:
+    branches: [codex/verify-artcraft-20261231-nine]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-windows:
+    name: Build and test the Windows launcher
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            launcher/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build Windows release bundle
+        run: |
+          powershell -ExecutionPolicy Bypass -File .\scripts\build-all.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Build failed" }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_windows_packages.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Package selection failed" }
+          python -m unittest discover -s tests
+          if ($LASTEXITCODE -ne 0) { throw "Packaging tests failed" }
+          python scripts/package.py
+          if ($LASTEXITCODE -ne 0) { throw "Packaging failed" }
+          cargo test --manifest-path launcher/Cargo.toml --release --locked
+
+  build-macos:
+    name: Build macOS Universal (.app & .dmg)
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain for Apple Silicon and Intel
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            launcher/target/
+          key: ${{ runner.os }}-cargo-macos-arm64-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Launcher tests
+        run: cargo test --manifest-path launcher/Cargo.toml --locked
+
+      - name: Normalize script line endings
+        run: |
+          sed -i '' -e 's/\r$//' ./scripts/*.sh 2>/dev/null || sed -i -e 's/\r$//' ./scripts/*.sh 2>/dev/null || true
+          chmod +x ./scripts/*.sh
+
+      - name: Build and verify the universal macOS launcher
+        run: |
+          sh tests/test-macos-assets.sh
+          ./scripts/build-macos.sh
+          bash tests/verify-macos-bundle.sh release
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArtCraftStudio-macOS-Universal
+          retention-days: 1
+          path: |
+            release/ArtCraftStudio-macos.dmg
+            release/ArtCraftStudio-macos-universal.zip
+            release/ArtCraftStudio-macos-launcher.zip
+
+  verify-intel:
+    name: Launch macOS DMG on Intel
+    needs: build-macos
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ArtCraftStudio-macOS-Universal
+          path: release
+      - run: bash tests/verify-macos-bundle.sh release
+
+  verify-windows-updates:
+    name: Verify pinned Windows updates
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Windows packages and run each GUI
+        run: ./tests/verify-app-updates-windows.ps1
+
+  verify-selected-updates:
+    name: Test stable app updates on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and launch the verified Mac packages
+        run: bash tests/verify-app-updates-macos.sh
+
