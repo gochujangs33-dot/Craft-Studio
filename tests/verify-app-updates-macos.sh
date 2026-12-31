@@ -71,8 +71,16 @@ verify_app() {
     pid=""
     test "$(cat "$dir/user-setting.txt")" = keep
     test "$(cat "$work/SavedFiles/$id/project.txt")" = keep
+    echo "Installed size $(du -sk "$app" | cut -f1) KiB"
     echo "PASS $id $version $(uname -m) digest, install, bundle, signature, startup and data retention"
 }
+python3 - "$ROOT/tests/stable-apps.json" > "$work/targets" <<'PY'
+import json,sys
+for app, item in json.load(open(sys.argv[1])).items():
+    if 'macos' in item:
+        print(app, item['version'], item['macos'], item.get('intel', ''))
+PY
+test -s "$work/targets"
 failures=0
 while read -r app_id tag sha intel_sha; do
     if [ "$(uname -m)" = x86_64 ] && [ -n "$intel_sha" ]; then sha="$intel_sha"; fi
@@ -85,12 +93,5 @@ while read -r app_id tag sha intel_sha; do
         echo "::error::Verification failed for $app_id $tag, exit $rc"
         failures=$((failures + 1))
     fi
-done <<'RELEASES'
-vectorcraft 0.26.0 45f16c11365922be0c412cbf7203aec4b8730dd5a0d0d83664ed3ad3bd7e44fb
-figcraft 0.21.0 54dc8c49ae2e1231790d39db819ff59cfec293ee71fae25098b61b2ff1ee4fd4
-texturecraft 0.7.4 309d3b10693441b1326622ec7f601cc07033f6289f37d53e859be1930bbf53ea
-cadcraft 0.22.1 eeea2d3e6ca219570e6656661748d8bea122ac07d62076bd07cc61c76c0ca2bf
-solidcraft 0.68.0 2f1fdf4069708cfd3f762c99edf88488d906ff494452a3d6393a0741c091562b
-subtitleedit 5.5.0 68c354334181602b7ce191345de2e758978e005465b0d69ebf5a8fb17aafe912 8663e5b4ae5a8d28b125bc30de7dfc654bacc521e3be743d6ea423e9d19fa8dd
-RELEASES
+done < "$work/targets"
 test "$failures" -eq 0

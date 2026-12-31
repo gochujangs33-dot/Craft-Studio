@@ -54,18 +54,13 @@ impl Launcher {
 
         // macOS reads the bundle ID from Info.plist, which disappears on removal.
         // Limit changes to this app's associations and keep test profiles isolated.
-        if !cfg!(test) && entry.exe.is_some() && !entry.meta.managed_by_launcher() {
+        if !cfg!(test) && entry.exe.is_some() && crate::ai::pack(id).is_none() {
             let _ = crate::assoc::unregister_all(std::slice::from_ref(entry));
         }
         let mut deleted_any = false;
         let mut last_err: Option<String> = None;
         for d in dirs_to_remove {
-            let removal = if id == crate::cardcraft::ID {
-                crate::cardcraft::uninstall(&d)
-            } else {
-                std::fs::remove_dir_all(&d)
-            };
-            match removal {
+            match std::fs::remove_dir_all(&d) {
                 Ok(()) => {
                     apps::log(&format!("uninstalled app dir: {}", d.display()));
                     deleted_any = true;

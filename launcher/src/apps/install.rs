@@ -27,9 +27,7 @@ pub struct AppEntry {
 }
 
 pub fn installed_executable(dir: &Path, meta: &AppMeta) -> Option<PathBuf> {
-    if meta.id == crate::cardcraft::ID {
-        crate::cardcraft::installed(dir)
-    } else if crate::ai::pack(&meta.id).is_some() {
+    if crate::ai::pack(&meta.id).is_some() {
         crate::ai::installed(dir, &meta.id)
     } else {
         detect_exe(dir, &meta.id, meta.exe.as_deref(), false)
@@ -140,9 +138,6 @@ pub fn scan(reg: &Registry, apps_dir: &Path, exe_dir: &Path, saves_base: &Path, 
                 let cand_ver = fd.join(".version");
                 version = std::fs::read_to_string(&cand_ver).ok().map(|s| s.trim().to_string());
             }
-        }
-        if meta.id == crate::cardcraft::ID && exe.is_some() && !is_custom_mod {
-            version = Some(crate::cardcraft::manifest().version.clone());
         }
         let date = std::fs::metadata(&version_file)
             .or_else(|_| exe.as_ref().map(std::fs::metadata).unwrap_or_else(|| std::fs::metadata(&dir)))

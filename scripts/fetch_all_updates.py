@@ -19,7 +19,7 @@ def packages(root):
     for app in registry["apps"]:
         key = app["id"]
         # In-process editions install presets embedded in the launcher.
-        if key in {"aicraft", "cinemacraft", "cardcraft"}:
+        if key in {"aicraft", "cinemacraft"}:
             continue
         info = versions[key]
         # Installer-based apps and web shortcuts use the launcher instead.

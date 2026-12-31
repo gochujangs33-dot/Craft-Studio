@@ -9,18 +9,6 @@ impl Launcher {
     pub(super) fn launch(&mut self, ctx: &egui::Context, idx: usize, file: Option<&Path>) {
         let e = &self.entries[idx];
         if !self.installed(e) { return; }
-        if !e.is_custom_mod && e.meta.id == crate::cardcraft::ID {
-            let Some(path) = &e.exe else { return };
-            match crate::cardcraft::open(path) {
-                Ok(()) => { self.state.last_opened.insert(e.meta.id.clone(), apps::now_secs()); }
-                Err(err) => {
-                    let msg = if self.is_ko() { "CardCraft를 열 수 없습니다. 설치 파일과 기본 브라우저를 확인하세요." }
-                              else { "Cannot open CardCraft. Check the installed file and default browser." };
-                    self.toast(format!("{msg} {err}"), ERR);
-                }
-            }
-            return;
-        }
         if !e.is_custom_mod && crate::ai::pack(&e.meta.id).is_some() {
             self.open_studio(idx);
             return;

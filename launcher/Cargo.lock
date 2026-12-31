@@ -197,7 +197,7 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 
 [[package]]
 name = "artcraft-studio"
-version = "1.0.18"
+version = "1.0.19"
 dependencies = [
  "eframe",
  "getrandom 0.2.17",
@@ -206,9 +206,7 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
- "webbrowser",
  "windows-sys 0.59.0",
  "winresource",
 ]
@@ -2796,17 +2794,6 @@ name = "sha1"
 version = "0.10.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a978451301f4db1d02937a4ab3ccce137717b81826e79b7d49ffe3244a13c3b8"
-dependencies = [
- "cfg-if",
- "cpufeatures",
- "digest",
-]
-
-[[package]]
-name = "sha2"
-version = "0.10.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
 dependencies = [
  "cfg-if",
  "cpufeatures",

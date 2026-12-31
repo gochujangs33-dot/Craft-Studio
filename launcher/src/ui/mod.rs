@@ -199,7 +199,7 @@ impl Launcher {
 
     // A mod's launch directory belongs to the user. Never pass it to an in-place updater.
     fn can_update(&self, entry: &AppEntry) -> bool {
-        !entry.meta.managed_by_launcher() && !entry.is_custom_mod && !entry.meta.web_app
+        crate::ai::pack(&entry.meta.id).is_none() && !entry.is_custom_mod && !entry.meta.web_app
             && entry.exe.is_some() && self.installed(entry)
             && (!self.state.install_roots.contains_key(&entry.meta.id) || apps::owned_install(&entry.dir, &entry.meta.id))
     }
@@ -242,7 +242,7 @@ impl Launcher {
     pub(super) fn active_entries(&self) -> Vec<AppEntry> {
         self.entries
             .iter()
-            .filter(|e| self.installed(e) && e.exe.is_some() && !e.meta.managed_by_launcher())
+            .filter(|e| self.installed(e) && e.exe.is_some() && crate::ai::pack(&e.meta.id).is_none())
             .cloned()
             .collect()
     }

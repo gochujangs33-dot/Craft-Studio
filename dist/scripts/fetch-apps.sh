@@ -19,7 +19,7 @@ mkdir -p "${APPS_DIR}" "${CACHE_DIR}"
 
 APP_IDS=$(python3 -c 'import json, sys
 for app in json.load(open(sys.argv[1], encoding="utf-8-sig"))["apps"]:
-    if app["id"] in {"aicraft", "cinemacraft", "cardcraft"}:
+    if app["id"] in {"aicraft", "cinemacraft"}:
         continue
     if not app.get("windows_only") and not app.get("web_app"):
         print(app["id"] + "=" + app["repo"].split("github.com/")[-1])' "${REGISTRY}")

@@ -66,11 +66,6 @@ fn deserialize_app_id<'de, D: serde::Deserializer<'de>>(de: D) -> Result<String,
 }
 
 impl AppMeta {
-    /// Bundled studios and the signed-off HTML package never use upstream executable installers.
-    pub fn managed_by_launcher(&self) -> bool {
-        self.id == crate::cardcraft::ID || crate::ai::pack(&self.id).is_some()
-    }
-
     pub fn name(&self) -> String {
         if let Some(ref n) = self.name {
             n.clone()
@@ -136,6 +131,8 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
     if let Ok(s) = std::fs::read_to_string(exe_dir.join("registry.json")) {
         match serde_json::from_str::<Registry>(&s) {
             Ok(mut r) => {
+                // Earlier releases may still list the editor now owned by Gochujangs Studio.
+                r.apps.retain(|a| a.id != "cardcraft");
                 // An executable-only update can leave an older registry beside the launcher.
                 let bundled: Registry = serde_json::from_str(include_str!("../../../registry.json")).unwrap();
                 for app in &mut r.apps {
@@ -145,7 +142,7 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
                         }
                     }
                 }
-                for extra in bundled.apps.into_iter().filter(|a| a.managed_by_launcher()) {
+                for extra in bundled.apps.into_iter().filter(|a| crate::ai::pack(&a.id).is_some()) {
                     if r.apps.iter().any(|a| a.id == "photocraft") && !r.apps.iter().any(|a| a.id == extra.id) {
                         r.apps.push(extra);
                     }
@@ -161,7 +158,7 @@ pub fn load_registry(exe_dir: &Path) -> Registry {
         if let Ok(mut r) = serde_json::from_str::<Registry>(&s) {
             // An older online cache must not hide bundled apps or replace their metadata.
             let mut built_in: Registry = serde_json::from_str(include_str!("../../../registry.json")).unwrap();
-            r.apps.retain(|a| !built_in.apps.iter().any(|b| b.id == a.id));
+            r.apps.retain(|a| a.id != "cardcraft" && !built_in.apps.iter().any(|b| b.id == a.id));
             built_in.apps.extend(r.apps);
             return built_in;
         }

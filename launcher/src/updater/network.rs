@@ -8,7 +8,7 @@ use std::os::windows::process::CommandExt;
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 /// Creates a completely silent background process with no console window popping up
-pub(crate) fn silent_command(program: &str) -> Command {
+pub(super) fn silent_command(program: &str) -> Command {
     #[cfg(windows)]
     { let mut cmd = Command::new(program); cmd.creation_flags(CREATE_NO_WINDOW); cmd }
     #[cfg(not(windows))]

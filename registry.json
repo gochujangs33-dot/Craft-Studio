@@ -5,7 +5,7 @@
   "apps": [
     {
       "id": "photocraft",
-      "install_bytes": { "windows": 497295705 },
+      "install_bytes": { "windows": 637524714 },
       "prefix": "Photo",
       "group": "classic",
       "order": 1,
@@ -41,7 +41,7 @@
     },
     {
       "id": "vectorcraft",
-      "install_bytes": { "windows": 713898445 },
+      "install_bytes": { "windows": 690216468 },
       "prefix": "Vector",
       "group": "classic",
       "order": 2,
@@ -99,7 +99,7 @@
     },
     {
       "id": "lightcraft",
-      "install_bytes": { "windows": 373067762 },
+      "install_bytes": { "windows": 400719172 },
       "prefix": "Light",
       "group": "classic",
       "order": 4,
@@ -155,7 +155,7 @@
     },
     {
       "id": "effectcraft",
-      "install_bytes": { "windows": 276648567 },
+      "install_bytes": { "windows": 311312473 },
       "prefix": "Effect",
       "group": "classic",
       "order": 6,
@@ -179,7 +179,7 @@
     },
     {
       "id": "designcraft",
-      "install_bytes": { "windows": 289515286 },
+      "install_bytes": { "windows": 395348980 },
       "prefix": "Design",
       "group": "classic",
       "order": 7,
@@ -282,7 +282,7 @@
     },
     {
       "id": "wordcraft",
-      "install_bytes": { "windows": 396568890 },
+      "install_bytes": { "windows": 408134258 },
       "prefix": "Word",
       "group": "new",
       "order": 11,
@@ -347,7 +347,7 @@
     },
     {
       "id": "deckcraft",
-      "install_bytes": { "windows": 231321570 },
+      "install_bytes": { "windows": 316780470 },
       "prefix": "Deck",
       "group": "new",
       "order": 13,
@@ -451,7 +451,7 @@
     },
     {
       "id": "solidcraft",
-      "install_bytes": { "windows": 618925282 },
+      "install_bytes": { "windows": 715131120 },
       "prefix": "Solid",
       "group": "new",
       "order": 17,
@@ -558,7 +558,7 @@
     },
     {
       "id": "screentogif",
-      "install_bytes": { "windows": 182979828 },
+      "install_bytes": { "windows": 187275084 },
       "prefix": "Screen",
       "name": "ScreenToGif",
       "group": "new",
@@ -618,30 +618,6 @@
       "install_bytes": {
         "windows": 54405,
         "macos": 54405
-      }
-    },
-    {
-      "id": "cardcraft",
-      "prefix": "Card",
-      "group": "new",
-      "order": 24,
-      "tagline": "Offline card news editor • images and slideshows",
-      "tagline_ko": "카드뉴스 제작 · 한글 글꼴 35종 · 이미지와 영상 저장",
-      "like": "ArtCraft Studio · Offline editor",
-      "like_ko": "ArtCraft Studio · 오프라인 편집기",
-      "desc_en": "Install once and open in your browser. Save a .cardcraft project before moving the app or clearing browser data.",
-      "desc_ko": "한 번 설치한 뒤 브라우저에서 오프라인으로 사용합니다. 설치 위치나 브라우저를 바꾸기 전에 파일 → 프로젝트 저장으로 .cardcraft 파일을 보관하세요.",
-      "accent": "#62EDBC",
-      "repo": "https://github.com/gochujangs33-dot/Craft-Studio",
-      "website": "https://github.com/gochujangs33-dot/Craft-Studio/tree/main/CardCraft",
-      "license": "Apache-2.0",
-      "extensions": [],
-      "bundle_files": [
-        "CardCraft.html"
-      ],
-      "install_bytes": {
-        "windows": 26544450,
-        "macos": 26544450
       }
     }
   ]

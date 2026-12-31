@@ -44,20 +44,6 @@ impl UpdateManager {
         .unwrap_or_default();
 
         thread::spawn(move || {
-            if app_id == crate::cardcraft::ID {
-                let result = crate::cardcraft::download(&dest_dir, |fraction| {
-                    if let Ok(mut map) = progress_store.lock() {
-                        map.insert(app_id.clone(), (fraction, "CardCraft".into()));
-                    }
-                });
-                if let Ok(mut map) = progress_store.lock() { map.remove(&app_id); }
-                let (ok, msg) = match result {
-                    Ok(()) => (true, "CardCraft 설치 완료 · Installed".to_owned()),
-                    Err(e) => (false, format!("CardCraft · {e}")),
-                };
-                let _ = tx.send((app_id, ok, msg));
-                return;
-            }
             let installer = match scripts::Installer::prepare() {
                 Ok(installer) => installer,
                 Err(err) => {

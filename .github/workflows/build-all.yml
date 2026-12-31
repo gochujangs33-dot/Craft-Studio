@@ -16,17 +16,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build and verify CardCraft with 35 offline fonts
-        working-directory: CardCraft
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm test
-          npm run qa
-          node test/browser.cjs
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -44,8 +33,6 @@ jobs:
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Build Windows release bundle
-        env:
-          CARDCRAFT_TEST_PACKAGE: 1
         run: |
           powershell -ExecutionPolicy Bypass -File .\scripts\build-all.ps1
           if ($LASTEXITCODE -ne 0) { throw "Build failed" }
@@ -63,7 +50,6 @@ jobs:
           name: ArtCraftStudio-Windows-x64
           path: |
             dist/ArtCraftStudio.exe
-            CardCraft/out/CardCraft.html
             release/ArtCraftStudio-portable-x64.zip
 
   build-macos:
@@ -122,9 +108,23 @@ jobs:
           path: release
       - run: bash tests/verify-macos-bundle.sh release
 
+  verify-windows-updates:
+    name: Verify pinned Windows updates
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex/verify-artcraft-')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Windows packages and run each GUI
+        run: ./tests/verify-app-updates-windows.ps1
+
   verify-selected-updates:
     name: Test stable app updates on ${{ matrix.os }}
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/verify-artcraft-1.0.14'
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex/verify-artcraft-')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     permissions:
@@ -147,17 +147,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Build and verify CardCraft with 35 offline fonts
-        working-directory: CardCraft
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm test
-          npm run qa
-          node test/browser.cjs
-
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
@@ -172,8 +161,6 @@ jobs:
           key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Launcher unit tests (macOS)
-        env:
-          CARDCRAFT_TEST_PACKAGE: 1
         run: |
           python3 -m unittest discover -s tests
           cd launcher
@@ -274,7 +261,6 @@ jobs:
             artifacts/*.zip
             artifacts/dist/ArtCraftStudio.exe
             artifacts/release/ArtCraftStudio-portable-x64.zip
-            artifacts/CardCraft/out/CardCraft.html
           draft: false
           prerelease: false
           generate_release_notes: true

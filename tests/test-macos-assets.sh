@@ -35,5 +35,17 @@ check_asset arm64 subtitleedit 5.5.0 SubtitleEdit-macOS-ARM64.dmg
 check_asset x86_64 subtitleedit 5.5.0 SubtitleEdit-macOS-x64.dmg
 check_asset arm64 hop 0.5.6 HOP-macos-arm64.dmg
 check_asset x86_64 hop 0.5.6 HOP-macos-x64.dmg
-check_asset arm64 photocraft 0.24.6 photocraft-0.24.6-macos-universal.dmg
+# All current cross-platform upgrades must select the pinned universal build.
+python3 - "$ROOT/tests/stable-apps.json" > "$WORK/targets" <<'PY'
+import json,sys
+for app, item in json.load(open(sys.argv[1])).items():
+    if 'macos' in item and 'intel' not in item:
+        print(app, item['version'])
+PY
+test -s "$WORK/targets"
+while read -r id version; do
+    for cpu in arm64 x86_64; do
+        check_asset "$cpu" "$id" "$version" "$id-$version-macos-universal.dmg"
+    done
+done < "$WORK/targets"
 echo "macOS asset selection passed"

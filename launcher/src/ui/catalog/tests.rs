@@ -20,7 +20,7 @@ fn fixture() -> (tempfile::TempDir, Launcher) {
 fn first_run_and_bulk_choices_respect_platform_existing_and_blocked() {
     let (_root, mut app) = fixture();
     assert!(app.tab == Tab::Available);
-    let total = if cfg!(windows) { 24 } else { 23 };
+    let total = if cfg!(windows) { 23 } else { 22 };
     assert_eq!(app.catalog_choices().2.len(), total);
     assert_eq!(app.installed_count(), 0);
     assert!(app.update_repos().is_empty());
@@ -222,39 +222,16 @@ fn native_editions_install_offline_and_uninstall_separately() {
 }
 
 #[test]
-fn cardcraft_can_be_installed_in_a_selected_folder_with_a_legacy_registry() {
-    let temp = tempfile::tempdir().unwrap();
-    let base = temp.path().join("portable");
-    std::fs::create_dir(&base).unwrap();
-    let mut registry: serde_json::Value =
+fn migrated_editor_stays_out_of_an_older_portable_catalog() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut data: serde_json::Value =
         serde_json::from_str(include_str!("../../../../registry.json")).unwrap();
-    registry["apps"].as_array_mut().unwrap().retain(|a| a["id"] != "cardcraft");
-    std::fs::write(base.join("registry.json"), registry.to_string()).unwrap();
-    let drive = temp.path().join("다른 저장소");
-    std::fs::create_dir(&drive).unwrap();
-    let mut state=State::default();
-    state.install_roots.insert("cardcraft".into(),drive.clone());
-    let mut app=Launcher::from_local(&egui::Context::default(),base,vec![],state);
-    let i=app.entries.iter().position(|e|e.meta.id=="cardcraft").unwrap();
-    assert_eq!(app.entries[i].meta.name(),"CardCraft");
-    assert_eq!(app.entries[i].meta.license_label(),"Apache-2.0");
-    assert!(app.catalog_choices().2.contains(&"cardcraft".to_owned()));
-    let dest=drive.join("cardcraft");
-    assert_eq!(app.entries[i].dir,dest);
-    let html=Path::new(env!("CARGO_MANIFEST_DIR")).join("../CardCraft/out/CardCraft.html");
-    if !html.exists() && std::env::var_os("CARDCRAFT_TEST_PACKAGE").is_none(){return;}
-    apps::prepare_install(&dest,"cardcraft",true).unwrap();
-    std::fs::copy(html,dest.join("CardCraft.html")).unwrap();
-    app.rescan_locations();
-    let entry=&app.entries[i];
-    assert!(app.installed(entry));
-    assert!(!app.can_update(entry));
-    assert!(!app.active_entries().iter().any(|a|a.meta.id=="cardcraft"));
-    assert_eq!(entry.version.as_deref(),Some("1.0.0"));
-    let document=dest.join("소중한 작업.cardcraft");
-    std::fs::write(&document,"preserve").unwrap();
-    app.perform_uninstall("cardcraft");
-    assert!(!app.installed(&app.entries[i]));
-    assert!(!dest.join("CardCraft.html").exists());
-    assert_eq!(std::fs::read(document).unwrap(),b"preserve");
+    let mut old = data["apps"][0].clone();
+    old["id"] = "cardcraft".into();
+    data["apps"].as_array_mut().unwrap().push(old);
+    std::fs::write(tmp.path().join("registry.json"), data.to_string()).unwrap();
+    let app = Launcher::from_local(
+        &egui::Context::default(), tmp.path().to_owned(), vec![], State::default(),
+    );
+    assert!(!app.entries.iter().any(|entry| entry.meta.id == "cardcraft"));
 }

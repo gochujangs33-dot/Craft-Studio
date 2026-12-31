@@ -26,7 +26,7 @@ class DownloadTests(unittest.TestCase):
     def test_native_editions_never_fetch_upstream_releases(self):
         ids = {row[0] for row in fetch.packages(Path(__file__).resolve().parents[1])}
         self.assertIn("photocraft", ids)
-        self.assertTrue(ids.isdisjoint({"aicraft", "cinemacraft", "cardcraft"}))
+        self.assertTrue(ids.isdisjoint({"aicraft", "cinemacraft"}))
 
     def test_default_does_not_mirror_or_keep_archives(self):
         with patch.object(fetch, "download", side_effect=self.create_zip) as download:
