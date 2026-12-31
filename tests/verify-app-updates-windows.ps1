@@ -42,8 +42,28 @@ foreach ($item in $pins.PSObject.Properties) {
         $cwd = Join-Path $work "SavedFiles/$id"
         New-Item -ItemType Directory -Path $cwd | Out-Null
         Set-Content -LiteralPath "$cwd/retained.txt" -Value 'keep' -NoNewline
-        $proc = Start-Process -FilePath $file.FullName -WorkingDirectory $cwd -PassThru -WindowStyle Hidden -RedirectStandardError "$work/$id.err" -RedirectStandardOutput "$work/$id.out"
-        if ($proc.WaitForExit(8000)) { throw "$id quit too early. Exit code $($proc.ExitCode)" }
+        $processPath = $file.FullName
+        $proc = Start-Process -FilePath $processPath -WorkingDirectory $cwd -PassThru -WindowStyle Hidden -RedirectStandardError "$work/$id.err" -RedirectStandardOutput "$work/$id.out"
+        # A GPU fallback may start another instance and then exit successfully.
+        # Follow only the same executable in this run's unique extraction folder.
+        $restarts = 0
+        while ($proc.WaitForExit(8000)) {
+            if ($proc.ExitCode -ne 0 -or $restarts -ge 4) {
+                throw "$id quit too early. Exit code $($proc.ExitCode)"
+            }
+            $replacement = $null
+            for ($attempt = 0; $attempt -lt 10 -and !$replacement; $attempt++) {
+                Start-Sleep -Milliseconds 250
+                $replacement = Get-Process -Name $id -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Id -ne $proc.Id -and $_.Path -eq $processPath } |
+                    Select-Object -First 1
+            }
+            if (!$replacement) { throw "$id exited without a replacement process" }
+            $proc.Dispose()
+            $proc = $replacement
+            $restarts++
+            Write-Output "Checking $id after graphics restart $restarts"
+        }
         if ((Get-Content -LiteralPath "$cwd/retained.txt" -Raw) -ne 'keep') { throw 'Working directory modified' }
         Write-Output "PASS $id $($pin.version) Windows x64 SHA256, PE, GUI process alive after 8 seconds"
     } catch {
@@ -51,11 +71,16 @@ foreach ($item in $pins.PSObject.Properties) {
         Write-Warning $_.Exception.Message
         if (Test-Path -LiteralPath "$work/$id.err") { Get-Content -LiteralPath "$work/$id.err" -Tail 6 }
     } finally {
-        if ($proc -and !$proc.HasExited) {
-            $null = $proc.CloseMainWindow()
-            if (!$proc.WaitForExit(4000)) { $proc.Kill(); $proc.WaitForExit() }
+        if ($proc) {
+            if (!$proc.HasExited) {
+                $null = $proc.CloseMainWindow()
+                if (!$proc.WaitForExit(4000)) { $proc.Kill(); $proc.WaitForExit() }
+            }
+            $proc.Dispose()
+            Get-Process -Name $id -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $processPath } |
+                ForEach-Object { if (!$_.HasExited) { $_.Kill(); $_.WaitForExit() } }
         }
-        if ($proc) { $proc.Dispose() }
     }
 }
 Write-Output "Smoke-test folder: $work"

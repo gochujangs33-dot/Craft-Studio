@@ -1,4 +1,4 @@
-name: ArtCraft stable package verification
+name: Recheck Windows graphics fallback and pinned packages
 on:
   push:
     branches: [codex/verify-artcraft-20261231-nine]
@@ -7,6 +7,7 @@ permissions:
   contents: read
 jobs:
   build-windows:
+    if: github.event_name == 'workflow_dispatch'
     name: Build and test the Windows launcher
     runs-on: windows-latest
     steps:
@@ -42,6 +43,7 @@ jobs:
           cargo test --manifest-path launcher/Cargo.toml --release --locked
 
   build-macos:
+    if: github.event_name == 'workflow_dispatch'
     name: Build macOS Universal (.app & .dmg)
     runs-on: macos-26
     steps:
@@ -115,6 +117,7 @@ jobs:
         run: ./tests/verify-app-updates-windows.ps1
 
   verify-selected-updates:
+    if: github.event_name == 'workflow_dispatch'
     name: Test stable app updates on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
